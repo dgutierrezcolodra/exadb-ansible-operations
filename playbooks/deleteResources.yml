@@ -1,0 +1,55 @@
+---
+# deleteResources.yml – delete database resources in the reverse order of creation:
+# PDB -> CDB (final backup) -> Database Home -> software image. Only the resources that you name are deleted.
+# Tool: oracle.oci (state: absent). The names are found in the VM Cluster of the configuration file.
+# Usage (explicit names on purpose, never the names of the configuration file, and a confirmation):
+#   ansible-playbook playbooks/deleteResources.yml -i $CFG/dbhosts.oci.yml -e @$CFG/exadb-a.yml -e confirm_delete=true \
+#     -e delete_pdb_name=... [-e delete_cdb_name=...] [-e delete_db_home_name=...] [-e delete_image_name=...]
+#   A PDB is searched in delete_cdb_name if you pass it, else in cdb_name.
+- name: Delete database resources (reverse order)
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    _given:
+      pdb: "{{ delete_pdb_name | default('') }}"
+      cdb: "{{ delete_cdb_name | default('') }}"
+      db_home: "{{ delete_db_home_name | default('') }}"
+      image: "{{ delete_image_name | default('') }}"
+  tasks:
+    - name: Check the confirmation
+      ansible.builtin.assert:
+        that:
+          - confirm_delete | default(false) | bool
+          - _given.values() | select | list | length > 0
+        fail_msg: "Pass -e confirm_delete=true and at least one delete_*_name"
+        quiet: true
+
+    - name: Check the inputs
+      ansible.builtin.include_tasks: common/check_vars.yml
+      vars:
+        required_vars: "{{ ['compartment_name', 'vm_cluster_name'] + (['cdb_name'] if _given.pdb and not _given.cdb else []) }}"
+
+    - name: Find the OCIDs of the resources to delete, by name (read-only)
+      ansible.builtin.include_tasks: common/resolve.yml
+      vars:
+        resolve: "{{ _given | dict2items | selectattr('value') | map(attribute='key') | list }}"
+        resolve_names:
+          pdb: delete_pdb_name
+          cdb: "{{ 'delete_cdb_name' if _given.cdb else 'cdb_name' }}"
+          db_home: delete_db_home_name
+          image: delete_image_name
+
+    - name: Step 1..4 – delete each resource
+      ansible.builtin.include_tasks: common/delete_db_resource.yml
+      vars:
+        resource_type: "{{ item.type }}"
+        resource_ocid: "{{ lookup('ansible.builtin.vars', item.fact) }}"
+      loop:
+        - {type: pdb, fact: pdb_ocid}
+        - {type: cdb, fact: cdb_ocid}
+        - {type: db_home, fact: db_home_ocid}
+        - {type: image, fact: image_ocid}
+      loop_control:
+        label: "{{ item.type }} {{ _given[item.type] }}"
+      when: _given[item.type] | length > 0

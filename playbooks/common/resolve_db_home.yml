@@ -1,0 +1,21 @@
+---
+# common/resolve_db_home.yml – find one Database Home by name in a VM Cluster (read-only).
+# Inputs:  rh_key, rh_name, rh_fact
+#          rh_vmc_ocid, rh_compartment_ocid, rh_region – default: the VM Cluster of the configuration
+- name: "List the Database Homes named {{ rh_name }}"
+  oracle.oci.oci_database_db_home_facts:
+    compartment_id: "{{ rh_compartment_ocid | default(compartment_ocid) }}"
+    vm_cluster_id: "{{ rh_vmc_ocid | default(vmc_ocid) }}"
+    display_name: "{{ rh_name }}"
+    region: "{{ rh_region | default('', true) or omit }}"
+  register: _rh
+  check_mode: false
+
+- name: Keep the one Database Home
+  ansible.builtin.include_tasks: resolve_pick.yml
+  vars:
+    pick_items: "{{ _rh.db_homes }}"
+    pick_what: Database Home
+    pick_name: "{{ rh_name }}"
+    pick_key: "{{ rh_key }}"
+    pick_fact: "{{ rh_fact }}"

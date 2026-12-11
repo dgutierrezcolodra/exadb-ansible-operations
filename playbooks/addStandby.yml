@@ -1,0 +1,78 @@
+---
+# addStandby.yml – add a standby database (Data Guard).
+# dg_model=group (default, recommended for new setups, up to 6 standbys): OCI CLI – not in the collection.
+# dg_model=association (one standby, existing VM Cluster): oracle.oci.
+# Run it once. With oracle.oci, a second run finds the standby and changes nothing; the OCI CLI
+# (dg_model=group) has no such check.
+# Primary: cdb_name in vm_cluster_name. Standby site: standby_vm_cluster_name, standby_db_home_name
+# [standby_compartment_name] [standby_region]. Recommended: standby on another Exadata Infrastructure. Google Cloud KMS keys: the Identity Connector
+# must be on; cross-region: replicate the key ring first.
+# Usage:
+#   ansible-playbook playbooks/addStandby.yml -i $CFG/dbhosts.oci.yml -e @$CFG/exadb-a.yml [-e dg_model=association]
+#   Valid pairs: MAXIMUM_PERFORMANCE + ASYNC, MAXIMUM_AVAILABILITY + SYNC
+- name: Add a standby database
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    dg_model: group
+    protection_mode: MAXIMUM_PERFORMANCE
+    transport_type: ASYNC
+  tasks:
+    - name: Check the inputs
+      ansible.builtin.include_tasks: common/check_vars.yml
+      vars:
+        required_vars: [vm_cluster_name, cdb_name, standby_vm_cluster_name, standby_db_home_name]
+    - name: Find the OCIDs by name (read-only)
+      ansible.builtin.include_tasks: common/resolve.yml
+      vars:
+        resolve: [cdb, standby_db_home]     # the primary (cdb_name) and the target home at the standby site
+
+    - name: Check the Data Guard model and the protection pair
+      ansible.builtin.assert:
+        that:
+          - dg_model in ['group', 'association']
+          - (protection_mode ~ '+' ~ transport_type) in ['MAXIMUM_PERFORMANCE+ASYNC', 'MAXIMUM_AVAILABILITY+SYNC']
+        quiet: true
+
+    - name: Step 1 – read the admin password (OCI Vault or ansible-vault)
+      ansible.builtin.include_tasks: common/load_secrets.yml
+      vars:
+        secret_names: [admin_password]
+
+    - name: Step 2 – add the standby (Data Guard group, OCI CLI)
+      ansible.builtin.include_tasks: common/oci_cli.yml
+      when: dg_model == 'group'
+      vars:
+        oci_secret: true
+        oci_args:
+          - db
+          - database
+          - create-standby-database
+          - --source-database-id
+          - "{{ primary_db_ocid }}"
+          - --db-home-id
+          - "{{ standby_home_ocid }}"
+          - --database-admin-password
+          - "{{ admin_password }}"
+          - --protection-mode          # required for the first standby
+          - "{{ protection_mode }}"
+          - --transport-type
+          - "{{ transport_type }}"
+          - --wait-for-state
+          - AVAILABLE
+          - --wait-for-state
+          - FAILED
+          - --max-wait-seconds
+          - "14400"
+
+    - name: Step 2 – add the standby (association model, oracle.oci)
+      ansible.builtin.include_tasks: common/dg_association_create.yml
+      when: dg_model == 'association'
+
+    - name: Show the result
+      ansible.builtin.debug:
+        msg: >-
+          {{ ('Standby database: ' ~ oci_out.id ~ ' (' ~ oci_out['lifecycle-state'] ~ ')')
+             if dg_model == 'group' else 'Data Guard association created' }}
+      when: not ansible_check_mode

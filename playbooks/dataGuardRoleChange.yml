@@ -1,0 +1,112 @@
+---
+# dataGuardRoleChange.yml – switchover, failover or reinstate.
+# Switchover: no data loss. Failover: possible data loss (it depends on the protection mode).
+# Each run is one role change: after a success, don't run it again (a second switchover switches back).
+# Check the Data Guard health before and after.
+#
+# The two sites of the configuration file (same database name cdb_name):
+#   primary site = cdb_name in vm_cluster_name · standby site = cdb_name in standby_vm_cluster_name
+# dg_site = the site whose database takes the action:
+#   switchover, failover -> the site that becomes primary (default: standby)
+#   reinstate            -> the site to reinstate, the old primary (default: primary)
+# After a role change the sites keep their names: to switch back, run with -e dg_site=primary.
+# dg_model=group (default, OCI CLI): every action runs on the database of dg_site;
+#   reinstate also passes --source-database-id = the database of the other site (the current primary).
+# dg_model=association (oracle.oci): switchover runs on the current primary (the other site);
+#   failover and reinstate run on the database of dg_site.
+# Usage:
+#   ansible-playbook playbooks/dataGuardRoleChange.yml -i $CFG/dbhosts.oci.yml -e @$CFG/exadb-a.yml -e dg_action=switchover
+#   ansible-playbook playbooks/dataGuardRoleChange.yml -i $CFG/dbhosts.oci.yml -e @$CFG/exadb-a.yml -e dg_action=reinstate
+- name: Data Guard role change
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    dg_model: group
+    group_command:
+      switchover: switch-over-data-guard
+      failover: failover-data-guard
+      reinstate: reinstate-data-guard
+  tasks:
+    - name: Check the action and the model
+      ansible.builtin.assert:
+        that:
+          - dg_action | default('') in ['switchover', 'failover', 'reinstate']
+          - dg_model in ['group', 'association']
+          - dg_site | default('primary') in ['standby', 'primary']
+        fail_msg: "Set -e dg_action=switchover|failover|reinstate (dg_model: group|association, dg_site: standby|primary)"
+        quiet: true
+
+    - name: Check the inputs
+      ansible.builtin.include_tasks: common/check_vars.yml
+      vars:
+        required_vars: [vm_cluster_name, cdb_name, standby_vm_cluster_name]
+
+    - name: Find the databases of both sites by name (read-only)
+      ansible.builtin.include_tasks: common/resolve.yml
+      vars:
+        resolve: [cdb, standby_db]
+
+    - name: Choose the database of dg_site and the database of the other site
+      ansible.builtin.set_fact:
+        _site_db: "{{ standby_db_ocid if _site == 'standby' else cdb_ocid }}"
+        _other_db: "{{ cdb_ocid if _site == 'standby' else standby_db_ocid }}"
+        # region of each database: standby_region for the standby site (cross-region), else the default
+        _site_region: "{{ standby_region | default('') if _site == 'standby' else '' }}"
+        _other_region: "{{ '' if _site == 'standby' else standby_region | default('') }}"
+      vars:
+        _site: "{{ dg_site | default('primary' if dg_action == 'reinstate' else 'standby') }}"
+
+    - name: Step 1 – read the admin password (OCI Vault or ansible-vault)
+      ansible.builtin.include_tasks: common/load_secrets.yml
+      vars:
+        secret_names: [admin_password]
+
+    - name: Data Guard group (OCI CLI)
+      when: dg_model == 'group'
+      block:
+        - name: Step 2 – refresh the Data Guard health
+          ansible.builtin.include_tasks: common/oci_cli.yml
+          vars:
+            oci_change: false
+            oci_region: "{{ _site_region }}"
+            oci_args: [db, database, refresh-dataguard-health, --database-id, "{{ _site_db }}"]
+
+        - name: Step 3 – run the role change
+          ansible.builtin.include_tasks: common/oci_cli.yml
+          vars:
+            oci_secret: true
+            oci_region: "{{ _site_region }}"
+            oci_args: >-
+              {{ ['db', 'database', group_command[dg_action],
+                  '--database-id', _site_db,
+                  '--database-admin-password', admin_password]
+                 + (['--source-database-id', _other_db] if dg_action == 'reinstate' else []) }}
+
+        - name: Step 4 – wait until the role change ends (work request)
+          ansible.builtin.include_tasks: common/wait_operation.yml
+          vars:
+            wait_kind: database
+            wait_ocid: "{{ _site_db }}"
+            wait_region: "{{ _site_region }}"
+
+    - name: Data Guard association (oracle.oci)
+      when: dg_model == 'association'
+      vars:
+        # switchover runs on the current primary; failover and reinstate on the database of dg_site
+        _assoc_db: "{{ _other_db if dg_action == 'switchover' else _site_db }}"
+        _assoc_peer: "{{ _site_db if dg_action == 'switchover' else _other_db }}"
+        _assoc_region: "{{ _other_region if dg_action == 'switchover' else _site_region }}"
+      block:
+        - name: Step 2 – find the Data Guard association between the two databases
+          ansible.builtin.include_tasks: common/resolve_dga.yml
+          vars:
+            dga_database_ocid: "{{ _assoc_db }}"
+            dga_peer_ocid: "{{ _assoc_peer }}"
+            dga_region: "{{ _assoc_region }}"
+
+        - name: Step 3 – run the role change (association model, oracle.oci)
+          ansible.builtin.include_tasks: common/dg_association_action.yml
+          vars:
+            dg_database_ocid: "{{ _assoc_db }}"
+            dg_region: "{{ _assoc_region }}"

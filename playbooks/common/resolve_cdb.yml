@@ -1,0 +1,37 @@
+---
+# common/resolve_cdb.yml – find one database by its database name (DB_NAME) in a VM Cluster (read-only).
+# It searches the given Database Home, or every Database Home of the VM Cluster
+# (then the name still works after an out-of-place update moves the database to a new home).
+# Inputs:  rd_key, rd_fact, rd_vmc_ocid, rd_compartment_ocid, rd_region ('' = default region)
+#          rd_home_ocid – one Database Home, or '' for all the homes of the VM Cluster
+#          cdb_name (or resolve_names.cdb) – the database name, not case sensitive
+- name: List the Database Homes of the VM Cluster
+  oracle.oci.oci_database_db_home_facts:
+    compartment_id: "{{ rd_compartment_ocid }}"
+    vm_cluster_id: "{{ rd_vmc_ocid }}"
+    region: "{{ rd_region or omit }}"
+  register: _rd_homes
+  check_mode: false
+  when: rd_home_ocid | length == 0
+
+- name: "List the databases named {{ _names[rd_key] }}"
+  oracle.oci.oci_database_database_facts:
+    compartment_id: "{{ rd_compartment_ocid }}"
+    db_home_id: "{{ item }}"
+    db_name: "{{ _names[rd_key] }}"
+    region: "{{ rd_region or omit }}"
+  register: _rd
+  check_mode: false
+  loop: >-
+    {{ [rd_home_ocid] if rd_home_ocid | length > 0
+       else _rd_homes.db_homes | rejectattr('lifecycle_state', 'in', ['TERMINATING', 'TERMINATED'])
+                               | map(attribute='id') | list }}
+
+- name: Keep the one database
+  ansible.builtin.include_tasks: resolve_pick.yml
+  vars:
+    pick_items: "{{ _rd.results | map(attribute='databases') | flatten }}"
+    pick_what: database
+    pick_name: "{{ _names[rd_key] }}"
+    pick_key: "{{ rd_key }}"
+    pick_fact: "{{ rd_fact }}"

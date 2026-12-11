@@ -1,0 +1,20 @@
+---
+# common/resolve_dga.yml – find the Data Guard association between two databases (read-only).
+# Inputs:  dga_database_ocid – the database that runs the action · dga_peer_ocid – the other database
+#          dga_region – optional: the region of dga_database_ocid (cross-region standby)
+# Output:  dga_ocid
+- name: List the Data Guard associations of the database
+  oracle.oci.oci_database_data_guard_association_facts:
+    database_id: "{{ dga_database_ocid }}"
+    region: "{{ dga_region | default('', true) or omit }}"
+  register: _dga
+  check_mode: false
+
+- name: Keep the one association with the other database
+  ansible.builtin.include_tasks: resolve_pick.yml
+  vars:
+    pick_items: "{{ _dga.data_guard_associations | selectattr('peer_database_id', 'equalto', dga_peer_ocid) | list }}"
+    pick_what: Data Guard association
+    pick_name: "{{ cdb_name }}"
+    pick_key: dga
+    pick_fact: dga_ocid

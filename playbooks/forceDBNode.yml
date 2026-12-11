@@ -1,0 +1,47 @@
+---
+# forceDBNode.yml – force stop or force reboot a VM that doesn't answer (June 2026).
+# Tool: OCI CLI (oci db node force-stop | force-reset) – not in the collection.
+# Usage:
+#   ansible-playbook playbooks/forceDBNode.yml -i $CFG/dbhosts.oci.yml -e @$CFG/exadb-a.yml -e force_action=force-reset
+#   ansible-playbook playbooks/forceDBNode.yml -i $CFG/dbhosts.oci.yml -e @$CFG/exadb-a.yml -e force_action=force-stop
+- name: Force action on a VM
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    target_state:
+      force-stop: STOPPED
+      force-reset: AVAILABLE
+  tasks:
+    - name: Check the inputs
+      ansible.builtin.include_tasks: common/check_vars.yml
+      vars:
+        required_vars: [vm_cluster_name, db_node_name, force_action]
+
+    - name: Check the action
+      ansible.builtin.assert:
+        that: force_action in ['force-stop', 'force-reset']
+        quiet: true
+
+    - name: Find the OCIDs by name (read-only)
+      ansible.builtin.include_tasks: common/resolve.yml
+      vars:
+        resolve: [db_node]
+    - name: "Step 1 – force the VM (OCI CLI): {{ force_action }}"
+      ansible.builtin.include_tasks: common/oci_cli.yml
+      vars:
+        oci_args:
+          - db
+          - node
+          - "{{ force_action }}"
+          - --db-node-id
+          - "{{ db_node_ocid }}"
+          - --wait-for-state
+          - "{{ target_state[force_action] }}"
+          - --wait-for-state
+          - FAILED
+
+    - name: Show the result
+      ansible.builtin.debug:
+        msg: "{{ oci_out.hostname }} {{ oci_out['lifecycle-state'] }}"
+      when: not ansible_check_mode

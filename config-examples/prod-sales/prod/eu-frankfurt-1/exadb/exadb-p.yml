@@ -1,0 +1,50 @@
+---
+# prod-sales/prod/eu-frankfurt-1/exadb/exadb-p.yml – the configuration of ONE ExaDB-D in prod.
+# CONFIGURATION, not code: it lives in the configuration repository prod-sales, not in exadb-ansible-operations.
+# Owner: the DBAs of prod. Change it with a merge request; the reviewer is not the author.
+# Run an operation from the code repository (pinned tag), with the files of THIS folder:
+#   CFG=<path to prod-sales>/prod/eu-frankfurt-1/exadb
+#   ansible-playbook playbooks/<operation>.yml -i $CFG/dbhosts.oci.yml -e @$CFG/exadb-p.yml
+#
+# Names only, no OCIDs: the playbooks look up the OCIDs when they run. A name must match one
+# resource only, or the run stops before any change.
+# Use the names that you see in OCI (Manage in OCI). The names below are examples: use yours.
+# Passwords never go here: use OCI Vault (*_secret_name) or an ansible-vault file next to the
+# inventory (group_vars/all/vault.yml, see docs/secrets.md).
+
+# --- OCI side of the OD@GCP resources (Manage in OCI) --------------------------------------
+compartment_name: "<number of the prod Google Cloud project>"   # its compartment, under MulticloudLink_ODBG_...
+exa_name: exa-sales-prod                  # Exadata Infrastructure
+vm_cluster_name: vmc-sales-prod-p            # VM Cluster
+
+# --- Database layer (fill in what the operation needs) --------------------------------------
+image_name: img-19c-sales                 # database software image (custom image)
+db_home_name: dbhome-p-v1                  # Database Home of the CDB (optional for a CDB lookup)
+new_db_home_name: dbhome-p-v2              # target home of an out-of-place update
+cdb_name: SALESP                          # database name (DB_NAME), found in the homes of the VM Cluster
+pdb_name: SALESPPDB1
+db_node_name: "<host name of one VM of the VM Cluster>"   # see: ansible-inventory --graph
+
+# --- Data Guard (the standby site: same cdb_name) -------------------------------------------
+standby_vm_cluster_name: vmc-sales-prod-p-stby
+standby_db_home_name: dbhome-p-stby-v1
+# standby_compartment_name: "<project number>"   # only if the standby is in another project
+# standby_region: eu-amsterdam-1                 # only for a cross-region standby
+
+# --- Secrets in OCI Vault (recommended), by name ---------------------------------------------
+vault_name: vault-sales-prod
+# vault_compartment_name: "<compartment of the vault>"   # only if the vault is in another compartment
+admin_password_secret_name: salesp-admin-password
+tde_password_secret_name: salesp-tde-password
+pdb_admin_password_secret_name: salesp-pdbadmin-password
+
+# --- Infrastructure maintenance preferences (manageInfraMaintenance.yml -e set_window=true) -
+# Uncomment to set your own window. If Ansible owns it, ignore it in the Google Cloud stack.
+# maintenance_window:
+#   preference: CUSTOM_PREFERENCE
+#   patching_mode: ROLLING
+#   months: [{name: FEBRUARY}, {name: MAY}, {name: AUGUST}, {name: NOVEMBER}]
+#   weeks_of_month: [2]
+#   days_of_week: [{name: SATURDAY}]
+#   hours_of_day: [4]
+#   lead_time_in_weeks: 2

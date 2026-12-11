@@ -1,0 +1,28 @@
+---
+# common/create_database.yml – create a CDB in an existing Database Home (oracle.oci).
+# An existing home is not restricted by the release selection rule, even with an older release.
+# Inputs:  compartment_ocid, db_home_ocid, new_cdb_name, new_pdb_name, admin_password, tde_password,
+#          character_set, ncharacter_set, db_workload
+# Output:  created_cdb_ocid (a new name: a set_fact never wins over -e @<configuration file>)
+# No force_create: the module compares the home and the database fields (db_name, pdb_name, character sets),
+# so if this CDB already exists, nothing changes (idempotent).
+- name: Create the CDB (oracle.oci.oci_database_database)
+  oracle.oci.oci_database_database:
+    compartment_id: "{{ compartment_ocid }}"        # to find an existing one: create is idempotent
+    db_home_id: "{{ db_home_ocid }}"
+    source: NONE
+    database:
+      db_name: "{{ new_cdb_name }}"
+      pdb_name: "{{ new_pdb_name }}"
+      admin_password: "{{ admin_password }}"
+      tde_wallet_password: "{{ tde_password }}"
+      character_set: "{{ character_set | default('AL32UTF8') }}"
+      ncharacter_set: "{{ ncharacter_set | default('AL16UTF16') }}"
+      db_workload: "{{ db_workload | default('OLTP') }}"
+    wait_timeout: "{{ db_wait_timeout | default(7200) }}"
+  register: database_result
+  no_log: true
+
+- name: Keep the CDB OCID
+  ansible.builtin.set_fact:
+    created_cdb_ocid: "{{ '(check mode: not created)' if ansible_check_mode else database_result.database.id }}"

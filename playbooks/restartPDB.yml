@@ -1,0 +1,28 @@
+---
+# restartPDB.yml – stop and start a PDB.
+# Tool: oracle.oci (pluggable_database_actions). On a VM: dbaascli pdb close | open.
+# Usage:
+#   ansible-playbook playbooks/restartPDB.yml -i $CFG/dbhosts.oci.yml -e @$CFG/exadb-a.yml
+- name: Restart a PDB
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  tasks:
+    - name: Check the inputs
+      ansible.builtin.include_tasks: common/check_vars.yml
+      vars:
+        required_vars: [cdb_name, pdb_name]
+
+    - name: Find the OCIDs by name (read-only)
+      ansible.builtin.include_tasks: common/resolve.yml
+      vars:
+        resolve: [pdb]
+    - name: Step 1 – stop the PDB
+      ansible.builtin.include_tasks: common/pdb_action.yml
+      vars:
+        pdb_action: stop
+
+    - name: Step 2 – start the PDB
+      ansible.builtin.include_tasks: common/pdb_action.yml
+      vars:
+        pdb_action: start

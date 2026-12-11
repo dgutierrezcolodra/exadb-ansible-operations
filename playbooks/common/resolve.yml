@@ -1,0 +1,351 @@
+---
+# common/resolve.yml – find the OCIDs at runtime from the NAMES in the configuration file.
+# The configuration has names only (no OCIDs). Each name must match exactly ONE resource
+# (terminated and deleted resources are ignored), or the run stops before any change.
+# Tool: oracle.oci facts modules (read-only). They also run with --check (check_mode: false).
+#
+# Inputs:  resolve – what the master needs, for example [cdb]. What it depends on is found too:
+#            compartment                    <- compartment_name (Google Cloud project number)
+#            exa                            <- exa_name (Exadata Infrastructure)
+#            vm_cluster                     <- vm_cluster_name
+#            image                          <- image_name (database software image)
+#            db_home, new_db_home           <- db_home_name, new_db_home_name (in the VM Cluster)
+#            cdb                            <- cdb_name (in db_home_name, or in any home of the VM Cluster)
+#            pdb                            <- pdb_name (in the CDB)
+#            db_node                        <- db_node_name (host name of one VM of the VM Cluster)
+#            standby_vm_cluster             <- standby_vm_cluster_name [standby_compartment_name] [standby_region]
+#            standby_db_home                <- standby_db_home_name
+#            standby_db                     <- cdb_name at the standby site (same database name)
+#            vault                          <- vault_name [vault_compartment_name]
+#          resolve_names – optional: other variables to read a name from, for example {pdb: delete_pdb_name}
+# Outputs: facts compartment_ocid, exa_ocid, vmc_ocid, image_ocid, db_home_ocid, new_db_home_ocid,
+#          cdb_ocid (and primary_db_ocid), pdb_ocid, db_node_ocid, standby_vmc_ocid, standby_home_ocid,
+#          standby_db_ocid, vault_ocid – the inputs of the common tasks.
+# The tenancy comes from the identity of the runner: OCI_TENANCY, or "tenancy" in its OCI config file.
+- name: Work out what to find (and what it depends on)
+  ansible.builtin.set_fact:
+    _need: >-
+      {{ (resolve | map('extract', _closure) | flatten
+          + (['db_home'] if 'cdb' in resolve | map('extract', _closure) | flatten
+                         and _names_in.db_home | length > 0 else [])
+          + (['standby_db_home'] if 'standby_db' in resolve | map('extract', _closure) | flatten
+                                 and _names_in.standby_db_home | length > 0 else [])) | unique }}
+    _names: "{{ _names_in }}"
+    _resolved: "{{ _resolved | default([]) }}"
+  vars:
+    _closure:
+      compartment: [compartment]
+      exa: [compartment, exa]
+      vm_cluster: [compartment, vm_cluster]
+      image: [compartment, image]
+      db_home: [compartment, vm_cluster, db_home]
+      new_db_home: [compartment, vm_cluster, new_db_home]
+      cdb: [compartment, vm_cluster, cdb]
+      pdb: [compartment, vm_cluster, cdb, pdb]
+      db_node: [compartment, vm_cluster, db_node]
+      standby_vm_cluster: [compartment, standby_vm_cluster]
+      standby_db_home: [compartment, standby_vm_cluster, standby_db_home]
+      standby_db: [compartment, standby_vm_cluster, standby_db]
+      vault: [compartment, vault]
+    _name_vars: >-
+      {{ {'compartment': 'compartment_name', 'exa': 'exa_name', 'vm_cluster': 'vm_cluster_name',
+          'image': 'image_name', 'db_home': 'db_home_name', 'new_db_home': 'new_db_home_name',
+          'cdb': 'cdb_name', 'pdb': 'pdb_name', 'db_node': 'db_node_name',
+          'standby_vm_cluster': 'standby_vm_cluster_name', 'standby_db_home': 'standby_db_home_name',
+          'standby_db': 'cdb_name', 'vault': 'vault_name'} | combine(resolve_names | default({})) }}
+    _names_in: >-
+      {{ dict(_name_vars.keys() | list
+              | zip(query('ansible.builtin.vars', *(_name_vars.values() | list), default='')
+                    | map('string'))) }}
+
+- name: Check that the configuration has names, not OCIDs
+  ansible.builtin.assert:
+    that: _bad | length == 0
+    fail_msg: >-
+      Remove {{ _bad | join(', ') }} (configuration file or -e): the configuration has names only.
+      Set the name of each resource instead: the playbooks find the OCIDs.
+    quiet: true
+  vars:
+    _keys: "{{ _outputs | rejectattr('key', 'in', _resolved) | map(attribute='value') | list }}"
+    _bad: >-
+      {{ _keys | zip(query('ansible.builtin.vars', *_keys, default=''))
+         | rejectattr('1', 'equalto', '') | map('first') | list }}
+    _outputs:
+      - {key: compartment, value: compartment_ocid}
+      - {key: exa, value: exa_ocid}
+      - {key: vm_cluster, value: vmc_ocid}
+      - {key: image, value: image_ocid}
+      - {key: db_home, value: db_home_ocid}
+      - {key: new_db_home, value: new_db_home_ocid}
+      - {key: cdb, value: cdb_ocid}
+      - {key: cdb, value: primary_db_ocid}
+      - {key: pdb, value: pdb_ocid}
+      - {key: db_node, value: db_node_ocid}
+      - {key: standby_vm_cluster, value: standby_vmc_ocid}
+      - {key: standby_db_home, value: standby_home_ocid}
+      - {key: standby_db, value: standby_db_ocid}
+      - {key: vault, value: vault_ocid}
+      - {key: dga, value: dga_ocid}
+
+- name: Check that each name is set
+  ansible.builtin.assert:
+    that:
+      - _names[item] | length > 0
+      - not _names[item].startswith('<')
+    fail_msg: "Set the name for '{{ item }}' in the configuration file (-e @$CFG/<exadb>.yml)"
+    quiet: true
+  loop: "{{ _need | difference(_resolved) }}"
+
+# --- Compartments ------------------------------------------------------------------------------
+- name: Find the tenancy of the runner identity
+  when:
+    - "'compartment' in _need"
+    - "'compartment' not in _resolved"
+  vars:
+    _oci_config: "{{ lookup('ansible.builtin.env', 'OCI_CONFIG_FILE') or (lookup('ansible.builtin.env', 'HOME') ~ '/.oci/config') }}"
+  block:
+    - name: Read OCI_TENANCY, or "tenancy" in the OCI config file of the runner
+      ansible.builtin.set_fact:
+        _tenancy_ocid: >-
+          {{ lookup('ansible.builtin.env', 'OCI_TENANCY')
+             or (lookup('ansible.builtin.ini', 'tenancy',
+                        section=(lookup('ansible.builtin.env', 'OCI_CONFIG_PROFILE') or 'DEFAULT'),
+                        file=_oci_config, default='') if _oci_config is file else '') }}
+    - name: Check that the tenancy is known
+      ansible.builtin.assert:
+        that: _tenancy_ocid is match('ocid1\.tenancy\.')
+        fail_msg: "Set OCI_TENANCY for the runner, or tenancy in its OCI config file ({{ _oci_config }})"
+        quiet: true
+
+- name: Find the compartment
+  ansible.builtin.include_tasks: resolve_compartment.yml
+  vars:
+    rc_name: "{{ _names.compartment }}"
+    rc_fact: compartment_ocid
+  when:
+    - "'compartment' in _need"
+    - "'compartment' not in _resolved"
+
+- name: Find the compartment of the standby (only when it is another one)
+  ansible.builtin.include_tasks: resolve_compartment.yml
+  vars:
+    rc_name: "{{ standby_compartment_name }}"
+    rc_fact: _standby_compartment_ocid
+  when:
+    - "'standby_vm_cluster' in _need"
+    - "'standby_vm_cluster' not in _resolved"
+    - standby_compartment_name | default('') | length > 0
+
+- name: Find the compartment of the vault (only when it is another one)
+  ansible.builtin.include_tasks: resolve_compartment.yml
+  vars:
+    rc_name: "{{ vault_compartment_name }}"
+    rc_fact: _vault_compartment_ocid
+  when:
+    - "'vault' in _need"
+    - "'vault' not in _resolved"
+    - vault_compartment_name | default('') | length > 0
+
+# --- Exadata Infrastructure, VM Cluster, image ------------------------------------------------
+- name: Find the Exadata Infrastructure
+  when:
+    - "'exa' in _need"
+    - "'exa' not in _resolved"
+  block:
+    - name: List the Exadata Infrastructures with this name
+      oracle.oci.oci_database_cloud_exadata_infrastructure_facts:
+        compartment_id: "{{ compartment_ocid }}"
+        display_name: "{{ _names.exa }}"
+      register: _r
+      check_mode: false
+    - name: Keep the one Exadata Infrastructure
+      ansible.builtin.include_tasks: resolve_pick.yml
+      vars:
+        pick_items: "{{ _r.cloud_exadata_infrastructures }}"
+        pick_what: Exadata Infrastructure
+        pick_name: "{{ _names.exa }}"
+        pick_key: exa
+        pick_fact: exa_ocid
+
+- name: Find the VM Cluster
+  when:
+    - "'vm_cluster' in _need"
+    - "'vm_cluster' not in _resolved"
+  block:
+    - name: List the VM Clusters with this name
+      oracle.oci.oci_database_cloud_vm_cluster_facts:
+        compartment_id: "{{ compartment_ocid }}"
+        display_name: "{{ _names.vm_cluster }}"
+      register: _r
+      check_mode: false
+    - name: Keep the one VM Cluster
+      ansible.builtin.include_tasks: resolve_pick.yml
+      vars:
+        pick_items: "{{ _r.cloud_vm_clusters }}"
+        pick_what: VM Cluster
+        pick_name: "{{ _names.vm_cluster }}"
+        pick_key: vm_cluster
+        pick_fact: vmc_ocid
+
+- name: Find the database software image
+  when:
+    - "'image' in _need"
+    - "'image' not in _resolved"
+  block:
+    - name: List the database software images with this name
+      oracle.oci.oci_database_software_image_facts:
+        compartment_id: "{{ compartment_ocid }}"
+        display_name: "{{ _names.image }}"
+      register: _r
+      check_mode: false
+    - name: Keep the one database software image
+      ansible.builtin.include_tasks: resolve_pick.yml
+      vars:
+        pick_items: "{{ _r.database_software_images }}"
+        pick_what: database software image
+        pick_name: "{{ _names.image }}"
+        pick_key: image
+        pick_fact: image_ocid
+
+# --- Database Homes, CDB, PDB, VM (DB node) ---------------------------------------------------
+- name: Find the Database Homes
+  ansible.builtin.include_tasks: resolve_db_home.yml
+  vars:
+    rh_key: "{{ item.key }}"
+    rh_name: "{{ _names[item.key] }}"
+    rh_fact: "{{ item.fact }}"
+  loop:
+    - {key: db_home, fact: db_home_ocid}
+    - {key: new_db_home, fact: new_db_home_ocid}
+  loop_control:
+    label: "{{ item.key }}"
+  when:
+    - item.key in _need
+    - item.key not in _resolved
+
+- name: Find the CDB
+  ansible.builtin.include_tasks: resolve_cdb.yml
+  vars:
+    rd_key: cdb
+    rd_vmc_ocid: "{{ vmc_ocid | default('') }}"
+    rd_home_ocid: "{{ db_home_ocid | default('') if _names.db_home | length > 0 else '' }}"
+    rd_compartment_ocid: "{{ compartment_ocid | default('') }}"
+    rd_region: ""
+    rd_fact: cdb_ocid
+  when:
+    - "'cdb' in _need"
+    - "'cdb' not in _resolved"
+
+- name: The CDB is the primary of a Data Guard configuration
+  ansible.builtin.set_fact:
+    primary_db_ocid: "{{ cdb_ocid }}"
+  when: cdb_ocid is defined
+
+- name: Find the PDB
+  when:
+    - "'pdb' in _need"
+    - "'pdb' not in _resolved"
+  block:
+    - name: List the PDBs with this name in the CDB
+      oracle.oci.oci_database_pluggable_database_facts:
+        database_id: "{{ cdb_ocid }}"
+        pdb_name: "{{ _names.pdb }}"
+      register: _r
+      check_mode: false
+    - name: Keep the one PDB
+      ansible.builtin.include_tasks: resolve_pick.yml
+      vars:
+        pick_items: "{{ _r.pluggable_databases }}"
+        pick_what: PDB
+        pick_name: "{{ _names.pdb }}"
+        pick_key: pdb
+        pick_fact: pdb_ocid
+
+- name: Find the VM (DB node) by its host name
+  when:
+    - "'db_node' in _need"
+    - "'db_node' not in _resolved"
+  block:
+    - name: List the VMs of the VM Cluster
+      oracle.oci.oci_database_db_node_facts:
+        compartment_id: "{{ compartment_ocid }}"
+        vm_cluster_id: "{{ vmc_ocid }}"
+      register: _r
+      check_mode: false
+    - name: Keep the one VM
+      ansible.builtin.include_tasks: resolve_pick.yml
+      vars:
+        pick_items: "{{ _r.db_nodes | selectattr('hostname', 'equalto', _names.db_node) | list }}"
+        pick_what: VM (DB node)
+        pick_name: "{{ _names.db_node }}"
+        pick_key: db_node
+        pick_fact: db_node_ocid
+
+# --- Standby site (Data Guard) ---------------------------------------------------------------
+- name: Find the standby VM Cluster
+  when:
+    - "'standby_vm_cluster' in _need"
+    - "'standby_vm_cluster' not in _resolved"
+  block:
+    - name: List the VM Clusters with this name (standby site)
+      oracle.oci.oci_database_cloud_vm_cluster_facts:
+        compartment_id: "{{ _standby_compartment_ocid | default(compartment_ocid) }}"
+        display_name: "{{ _names.standby_vm_cluster }}"
+        region: "{{ standby_region | default(omit) }}"
+      register: _r
+      check_mode: false
+    - name: Keep the one standby VM Cluster
+      ansible.builtin.include_tasks: resolve_pick.yml
+      vars:
+        pick_items: "{{ _r.cloud_vm_clusters }}"
+        pick_what: VM Cluster
+        pick_name: "{{ _names.standby_vm_cluster }}"
+        pick_key: standby_vm_cluster
+        pick_fact: standby_vmc_ocid
+
+- name: Find the standby Database Home
+  ansible.builtin.include_tasks: resolve_db_home.yml
+  vars:
+    rh_key: standby_db_home
+    rh_name: "{{ _names.standby_db_home }}"
+    rh_fact: standby_home_ocid
+    rh_vmc_ocid: "{{ standby_vmc_ocid }}"
+    rh_compartment_ocid: "{{ _standby_compartment_ocid | default(compartment_ocid) }}"
+    rh_region: "{{ standby_region | default('') }}"
+  when:
+    - "'standby_db_home' in _need"
+    - "'standby_db_home' not in _resolved"
+
+- name: Find the standby database (same database name, at the standby site)
+  ansible.builtin.include_tasks: resolve_cdb.yml
+  vars:
+    rd_key: standby_db
+    rd_vmc_ocid: "{{ standby_vmc_ocid | default('') }}"
+    rd_home_ocid: "{{ standby_home_ocid | default('') if _names.standby_db_home | length > 0 else '' }}"
+    rd_compartment_ocid: "{{ _standby_compartment_ocid | default(compartment_ocid) }}"
+    rd_region: "{{ standby_region | default('') }}"
+    rd_fact: standby_db_ocid
+  when:
+    - "'standby_db' in _need"
+    - "'standby_db' not in _resolved"
+
+# --- Vault -----------------------------------------------------------------------------------
+- name: Find the vault
+  when:
+    - "'vault' in _need"
+    - "'vault' not in _resolved"
+  block:
+    - name: List the vaults with this name
+      oracle.oci.oci_key_management_vault_facts:
+        compartment_id: "{{ _vault_compartment_ocid | default(compartment_ocid) }}"
+        display_name: "{{ _names.vault }}"
+      register: _r
+      check_mode: false
+    - name: Keep the one active vault
+      ansible.builtin.include_tasks: resolve_pick.yml
+      vars:
+        pick_items: "{{ _r.vaults | selectattr('lifecycle_state', 'equalto', 'ACTIVE') | list }}"
+        pick_what: vault
+        pick_name: "{{ _names.vault }}"
+        pick_key: vault
+        pick_fact: vault_ocid

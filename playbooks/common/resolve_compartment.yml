@@ -1,0 +1,24 @@
+---
+# common/resolve_compartment.yml – find one compartment by name in the whole tenancy (read-only).
+# On OD@GCP the compartment of a Google Cloud project is named with the project number,
+# under the MulticloudLink_ODBG_... compartment.
+# The identity needs: inspect compartments in tenancy (ListCompartments).
+# Inputs:  rc_name – compartment name · rc_fact – fact to set · _tenancy_ocid (common/resolve.yml)
+- name: "List the compartments named {{ rc_name }}"
+  oracle.oci.oci_identity_compartment_facts:
+    parent_compartment_id: "{{ _tenancy_ocid }}"
+    compartment_id_in_subtree: true
+    access_level: ACCESSIBLE
+    name: "{{ rc_name }}"
+    lifecycle_state: ACTIVE
+  register: _rc
+  check_mode: false
+
+- name: Keep the one compartment
+  ansible.builtin.include_tasks: resolve_pick.yml
+  vars:
+    pick_items: "{{ _rc.compartments }}"
+    pick_what: compartment
+    pick_name: "{{ rc_name }}"
+    pick_key: "{{ 'compartment' if rc_fact == 'compartment_ocid' else rc_fact }}"
+    pick_fact: "{{ rc_fact }}"

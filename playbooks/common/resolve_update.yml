@@ -1,0 +1,26 @@
+---
+# common/resolve_update.yml – find one VM Cluster update (guest OS or GI) by its VERSION (read-only).
+# Get the versions with listVMCOSupdates.yml or listVMCGIupdates.yml.
+# Inputs:  vmc_ocid (common/resolve.yml), update_type (OS_UPDATE | GI_PATCH | GI_UPGRADE), update_version
+# Output:  update_ocid
+- name: Check that the update is given by its version
+  ansible.builtin.assert:
+    that: lookup('ansible.builtin.vars', 'update_ocid', default='') | string | length == 0
+    fail_msg: "Pass -e update_version=<version> (from listVMCOSupdates.yml or listVMCGIupdates.yml), not update_ocid"
+    quiet: true
+
+- name: "List the updates of the VM Cluster – {{ update_type }}"
+  oracle.oci.oci_database_cloud_vm_cluster_update_facts:
+    cloud_vm_cluster_id: "{{ vmc_ocid }}"
+    update_type: "{{ update_type }}"
+  register: _ru
+  check_mode: false
+
+- name: Keep the one update with this version
+  ansible.builtin.include_tasks: resolve_pick.yml
+  vars:
+    pick_items: "{{ _ru.cloud_vm_cluster_updates | selectattr('version', 'equalto', update_version | string) | list }}"
+    pick_what: "{{ update_type }} update"
+    pick_name: "{{ update_version }}"
+    pick_key: update
+    pick_fact: update_ocid

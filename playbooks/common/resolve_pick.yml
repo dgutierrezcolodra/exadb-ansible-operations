@@ -1,0 +1,30 @@
+---
+# common/resolve_pick.yml – keep the ONE resource that matches a name, or stop the run.
+# Inputs:  pick_items – the list from an oracle.oci facts module
+#          pick_what, pick_name – for the messages · pick_key – the entry in "resolve" · pick_fact – fact to set
+# Terminated and deleted resources are ignored. Zero or more than one match: the run stops.
+- name: "Keep the resources that still exist: {{ pick_what ~ ' ' ~ pick_name }}"
+  ansible.builtin.set_fact:
+    _found: "{{ pick_items | rejectattr('lifecycle_state', 'in', ['TERMINATING', 'TERMINATED', 'DELETING', 'DELETED']) | list }}"
+
+- name: "Check that exactly one resource matches the name: {{ pick_what ~ ' ' ~ pick_name }}"
+  ansible.builtin.assert:
+    that: _found | length == 1
+    fail_msg: >-
+      {{ pick_what }} '{{ pick_name }}': {{ _found | length }} found, 1 expected.
+      {{ ('Make the name unique: ' ~ (_found | map(attribute='id') | join(', ')))
+         if _found | length > 1 else 'Check the name in the configuration file.' }}
+    quiet: true
+
+- name: "Keep the OCID: {{ pick_what ~ ' ' ~ pick_name }}"
+  ansible.builtin.set_fact:
+    "{{ pick_fact }}": "{{ _found[0].id }}"
+
+- name: "Show the result: {{ pick_what }}"
+  ansible.builtin.debug:
+    msg: "{{ pick_what }} '{{ pick_name }}' -> {{ lookup('ansible.builtin.vars', pick_fact) }}"
+
+# Last: the callers skip what is already in _resolved (their "when" also applies to these tasks).
+- name: "Mark it as found: {{ pick_key }}"
+  ansible.builtin.set_fact:
+    _resolved: "{{ _resolved + [pick_key] }}"

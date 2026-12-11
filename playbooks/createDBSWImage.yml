@@ -1,0 +1,28 @@
+---
+# createDBSWImage.yml – create a database software image (Release Update + optional one-off patches).
+# Tool: oracle.oci for the latest Release Update (N); OCI CLI for N-1 / N-2 (older_release=true).
+# Older than N-2: Service Request.
+# Usage:
+#   ansible-playbook playbooks/createDBSWImage.yml -i $CFG/dbhosts.oci.yml -e @$CFG/exadb-a.yml \
+#     -e image_display_name=db-19-ru-<version> -e image_db_version=19.0.0.0 \
+#     -e image_patch_set=<Release Update version> [-e older_release=true]
+- name: Create a database software image
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  tasks:
+    - name: Check the inputs
+      ansible.builtin.include_tasks: common/check_vars.yml
+      vars:
+        required_vars: [compartment_name, image_display_name, image_db_version, image_patch_set]
+
+    - name: Find the OCIDs by name (read-only)
+      ansible.builtin.include_tasks: common/resolve.yml
+      vars:
+        resolve: [compartment]
+    - name: Step 1 – create the image
+      ansible.builtin.include_tasks: common/create_db_sw_image.yml
+
+    - name: Show the image (use its name as image_name)
+      ansible.builtin.debug:
+        msg: "Image {{ image_display_name }} is ready ({{ created_image_ocid }}). In the configuration: image_name: {{ image_display_name }}"

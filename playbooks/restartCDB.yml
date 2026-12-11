@@ -1,0 +1,32 @@
+---
+# restartCDB.yml – stop and start a CDB.
+# The OCI API has no start or stop action for a CDB: the collection and the OCI CLI can't do it.
+# Tool: dbaascli on ONE VM of the VM Cluster (SSH as opc, become root).
+# Usage:
+#   ansible-playbook playbooks/restartCDB.yml -i $CFG/dbhosts.oci.yml -e @$CFG/exadb-a.yml
+#   (the VM: db_node_name in vm_cluster_name, found in the dynamic inventory; the CDB: cdb_name)
+- name: Find the VM on the control node
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  tasks:
+    - name: Check the inputs
+      ansible.builtin.include_tasks: common/check_vars.yml
+      vars:
+        required_vars: [vm_cluster_name, db_node_name, cdb_name]
+    - name: Find the VM by names in the dynamic inventory
+      ansible.builtin.include_tasks: common/pick_vm.yml
+
+- name: Restart a CDB on ExaDB-D
+  hosts: target_vm
+  gather_facts: false
+  tasks:
+    - name: Step 1 – stop the CDB
+      ansible.builtin.include_tasks: common/dbaascli.yml
+      vars:
+        dbaascli_args: [database, stop, --dbname, "{{ cdb_name }}"]
+
+    - name: Step 2 – start the CDB
+      ansible.builtin.include_tasks: common/dbaascli.yml
+      vars:
+        dbaascli_args: [database, start, --dbname, "{{ cdb_name }}"]
