@@ -30,10 +30,13 @@ This repository has no pipeline file. Your platform team owns the pipeline, as P
 The reference runs the check with `ansible-playbook --check --diff`. With this repository:
 
 - The read-only tasks (the name lookups of `common/resolve.yml` and the facts) read OCI as usual: they run with `check_mode: false`. The `oracle.oci` facts modules don't support check mode, so without it Ansible would skip them.
-- The `oracle.oci` modules that create, update, delete or run an action (for example the patch `PRECHECK`) do not call OCI. They only report `changed`.
+- The `oracle.oci` modules can read existing resources to decide whether a change is needed. They skip create, update, delete and action requests, including the patch `PRECHECK`.
 - `common/oci_cli.yml` does not run the command (`ansible.builtin.command` skips in check mode): `oci_out` is `{}`, and `common/wait_operation.yml` has nothing to wait for.
+- `createOHCDB.yml` skips listing databases in the Database Home it would create.
 
 So a check run tests the inputs, the names and the flow. A real precheck in OCI (`patchInPlaceCDB-precheck.yml`, `patchVMCOSGI-precheck.yml`) is a request of its own, run after the merge, before the apply.
+
+If a CLI operation stops because OCI returned no work request ID, check the operation in the OCI Console before retrying. The request may already be running.
 
 ## To use the reference pipeline with this repository
 

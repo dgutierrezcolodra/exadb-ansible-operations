@@ -54,6 +54,4 @@
     - name: Step 3 – wait until the conversion ends (work request)
       ansible.builtin.include_tasks: common/wait_operation.yml
       vars:
-        wait_kind: database
-        wait_ocid: "{{ _convert_db_ocid }}"
         wait_region: "{{ _convert_region }}"

@@ -27,6 +27,3 @@
 
 - name: Wait until the patch ends (work request)
   ansible.builtin.include_tasks: wait_operation.yml
-  vars:
-    wait_kind: db_home
-    wait_ocid: "{{ db_home_ocid }}"

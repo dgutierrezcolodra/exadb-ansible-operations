@@ -6,10 +6,10 @@
 version: 3
 images:
   base_image:
-    name: registry.fedoraproject.org/fedora:<release>   # RPM-based image
+    name: registry.fedoraproject.org/fedora:44
 dependencies:
   python_interpreter: {package_system: python3}
-  ansible_core: {package_pip: "ansible-core<2.24"}
+  ansible_core: {package_pip: "ansible-core>=2.22,<2.24"}
   ansible_runner: {package_pip: ansible-runner}
   system: [openssh-clients]
   galaxy:

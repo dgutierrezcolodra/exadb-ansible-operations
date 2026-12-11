@@ -41,6 +41,15 @@
           - --wait-for-state
           - FAILED
 
+    - name: Check that the VM reached the requested state
+      ansible.builtin.assert:
+        that: oci_out['lifecycle-state'] | default('') == target_state[force_action]
+        fail_msg: >-
+          VM {{ db_node_name }} state: {{ oci_out['lifecycle-state'] | default('missing from OCI response') }}.
+          Expected {{ target_state[force_action] }} after {{ force_action }}.
+        quiet: true
+      when: not ansible_check_mode
+
     - name: Show the result
       ansible.builtin.debug:
         msg: "{{ oci_out.hostname }} {{ oci_out['lifecycle-state'] }}"

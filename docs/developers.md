@@ -23,7 +23,7 @@ playbooks/
 | Passwords | Read them with `common/load_secrets.yml` (OCI Vault, or ansible-vault). Every task that handles one has `no_log: true`. |
 | Outputs | Name new facts `created_*`: a `set_fact` never wins over a variable passed with `-e`. |
 | Computed inputs | A master passes a value that it computed (for example `created_pdb_ocid`) with a name that isn't in the configuration file and isn't set by `common/resolve.yml`, like `target_pdb_ocid`: the configuration file always wins, and a fact wins over task vars. |
-| Long operations | Modules: `wait_timeout`. OCI CLI: `common/wait_operation.yml` waits for the work request and fails on error. |
+| Long operations | Modules use `wait_timeout`. CLI operations that include `common/wait_operation.yml` require a work request ID and continue only after it reports `SUCCEEDED`. |
 | Errors | VM Cluster updates use `block` / `rescue` / `always` and show the update history on failure. |
 | Safety | No `force_create`. Destructive operations need an explicit `confirm_*=true`. |
 | Names | Task names end with the Jinja value (`ansible-lint` rule `name[template]`). |
@@ -47,7 +47,7 @@ playbooks/
 ## Validate before a release
 
 ```bash
-for f in playbooks/*.yml; do ansible-playbook --syntax-check -i localhost, "$f"; done
+for f in playbooks/*.yml; do ANSIBLE_INVENTORY_ENABLED=host_list ansible-playbook --syntax-check -i localhost, "$f"; done
 ansible-lint --offline                       # production profile
 ansible-doc oracle.oci.<module>              # every parameter that you use
 oci <command> --help                         # every OCI CLI flag that you use

@@ -86,8 +86,6 @@
         - name: Step 4 – wait until the role change ends (work request)
           ansible.builtin.include_tasks: common/wait_operation.yml
           vars:
-            wait_kind: database
-            wait_ocid: "{{ _site_db }}"
             wait_region: "{{ _site_region }}"
 
     - name: Data Guard association (oracle.oci)

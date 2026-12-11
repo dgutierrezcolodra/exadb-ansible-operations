@@ -1,6 +1,6 @@
 # Hands-on labs
 
-Labs for the workshop *ExaDB-D Ansible Operations on Oracle AI Database@Google Cloud*. You work in **your dev VM Cluster**, never in production. Do them in order: each lab uses the result of the one before.
+Labs for the workshop *ExaDB-D Ansible Operations on Oracle AI Database@Google Cloud*. Start with Lab 0 to check your OCI access. Labs 1 and 2 use your **dev VM Cluster** to check the inventory and read its state. Labs 3 to 5 make changes in dev, and Lab 6 reads back the result. Follow the labs in order.
 
 | Lab | Time | You do |
 |---|---|---|
@@ -14,7 +14,7 @@ Labs for the workshop *ExaDB-D Ansible Operations on Oracle AI Database@Google C
 
 ## Before you start
 
-- A dev VM Cluster on Oracle AI Database@Google Cloud.
+- A dev VM Cluster on Oracle AI Database@Google Cloud for Labs 1 to 6. You can run Lab 0 with an OCI identity before the cluster is ready.
 - An OCI identity for dev, in an OD@GCP group (for example `odbg-db-family-administrators`), that can also list the compartments (`inspect compartments in tenancy`).
 - An OCI Vault in dev with three secrets: the admin (SYS) password, the TDE wallet password and the PDB admin password.
 - For lab 5: a database software image with a newer Release Update than the image of lab 3. Your instructor gives you its name, or you create it with `createDBSWImage.yml` (start it during lab 3: it takes time).

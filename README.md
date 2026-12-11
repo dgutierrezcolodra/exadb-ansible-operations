@@ -8,11 +8,11 @@ Companion of the workshop *ExaDB-D Ansible Operations on Oracle AI Database@Goog
 - **Day 1** (Exadata Infrastructure, VM Cluster) happens in Google Cloud. **Day 2** (Database Homes, databases, patching, scaling) happens in OCI, with these playbooks.
 - **This repository is code.** Your values (names, inventory) live in **your configuration repositories**, one folder per environment. See [`config-examples/`](config-examples/).
 - **Names, not OCIDs.** In the configuration you write the names that you see in OCI. The playbooks look up the OCIDs when they run. If a name matches no resource, or more than one, the playbook stops before it changes anything.
-- **One command for every operation**, from this repository:
+- **Start with a read-only run.** From this repository, point `CFG` at your dev configuration and run the facts playbook.
 
 ```bash
-CFG=../nonprod-sales/dev/eu-frankfurt-1/exadb   # one folder of your configuration repository
-ansible-playbook playbooks/<operation>.yml -i $CFG/dbhosts.oci.yml -e @$CFG/exadb-a.yml [-e key=value]
+CFG="../nonprod-sales/dev/eu-frankfurt-1/exadb"   # replace with your dev configuration folder
+ansible-playbook playbooks/getFacts.yml -i "$CFG/dbhosts.oci.yml" -e "@$CFG/exadb-a.yml"
 ```
 
 - **Read, then precheck, then change.** Every change is a merge request in the configuration repository, approved by another person.
@@ -59,7 +59,7 @@ The header of each playbook lists all its inputs.
 | Add a standby (Data Guard group) | `addStandby.yml` | – |
 | Delete database resources | `deleteResources.yml` | `confirm_delete=true` and the `delete_*_name` to delete |
 | **Change** | | |
-| Scale the VM Cluster | `scaleVMC.yml` | `cpu_core_count` (0 also needs `confirm_shutdown=true`) |
+| Scale the VM Cluster | `scaleVMC.yml` | `cpu_core_count` or `ocpu_count` (zero requires `confirm_shutdown=true`) |
 | Restart a VM / force stop or reset it | `restartDBNode.yml` / `forceDBNode.yml` | – / `force_action=force-stop` or `force-reset` |
 | Restart a CDB (SSH) / a PDB | `restartCDB.yml` / `restartPDB.yml` | – / – |
 | Switchover, failover, reinstate | `dataGuardRoleChange.yml` | `dg_action` (`dg_site=primary` to switch back) |
@@ -79,6 +79,7 @@ The header of each playbook lists all its inputs.
 - **Order:** read → precheck → change. VM Cluster (OS, GI) first, then Database Homes and databases.
 - **Environments:** dev first, then test, then prod, with the same released tag of this repository.
 - **Data Guard:** for Standby-First patches, patch the standby first.
+- **Cross-region Data Guard** uses `MAXIMUM_PERFORMANCE` with `ASYNC` on Oracle AI Database@Google Cloud. See [Oracle's Data Guard setup guide](https://docs.oracle.com/en-us/iaas/Content/database-at-gcp/gcpbc-business-continuity-hadr-exadata-database.html).
 - **Maintenance window:** from 24 hours before infrastructure maintenance, no guest VM image update and no GI upgrade.
 - **After a change:** check the work request in the OCI Console, and run `terraform plan` on the Google Cloud stack: it must show no replacement ([one owner per field](docs/one-owner-per-field.md)).
 
@@ -92,6 +93,7 @@ The header of each playbook lists all its inputs.
 | `Remove <key> ...: the configuration has names only` | An OCID in the configuration file or in `-e`. Remove it and set the name of the resource: the playbooks find the OCID. |
 | `Set <name>_secret_name (OCI Vault) or <name> in an ansible-vault file` | The password is missing. See [docs/secrets.md](docs/secrets.md). |
 | `Work request ...: FAILED` | Open the work request in the OCI Console and read its errors. |
+| `OCI did not return a work request ID` | Check the operation in the OCI Console before retrying or continuing. The request may already be running. |
 | `... state: FAILED` or `... failed. VM Cluster state: ...` | Read the lifecycle details in the OCI Console. Fix the cause, then run the precheck again. |
 | `ansible-inventory --graph` shows no VMs | Check the region, the VM Cluster name in `groups`, and the OCI identity of that environment. |
 | `0 VMs named ... in VM Cluster ...` | Check `db_node_name` (the host name of the VM) with `ansible-inventory --host <private IP>`. |

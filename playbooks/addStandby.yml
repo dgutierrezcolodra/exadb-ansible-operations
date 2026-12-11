@@ -9,7 +9,8 @@
 # must be on; cross-region: replicate the key ring first.
 # Usage:
 #   ansible-playbook playbooks/addStandby.yml -i $CFG/dbhosts.oci.yml -e @$CFG/exadb-a.yml [-e dg_model=association]
-#   Valid pairs: MAXIMUM_PERFORMANCE + ASYNC, MAXIMUM_AVAILABILITY + SYNC
+#   Same region: MAXIMUM_PERFORMANCE + ASYNC or MAXIMUM_AVAILABILITY + SYNC.
+#   Cross-region: MAXIMUM_PERFORMANCE + ASYNC.
 - name: Add a standby database
   hosts: localhost
   connection: local
@@ -23,17 +24,35 @@
       ansible.builtin.include_tasks: common/check_vars.yml
       vars:
         required_vars: [vm_cluster_name, cdb_name, standby_vm_cluster_name, standby_db_home_name]
-    - name: Find the OCIDs by name (read-only)
-      ansible.builtin.include_tasks: common/resolve.yml
-      vars:
-        resolve: [cdb, standby_db_home]     # the primary (cdb_name) and the target home at the standby site
-
     - name: Check the Data Guard model and the protection pair
       ansible.builtin.assert:
         that:
           - dg_model in ['group', 'association']
           - (protection_mode ~ '+' ~ transport_type) in ['MAXIMUM_PERFORMANCE+ASYNC', 'MAXIMUM_AVAILABILITY+SYNC']
         quiet: true
+
+    - name: Check that synchronous transport stays in the primary region
+      when:
+        - transport_type == 'SYNC'
+        - standby_region | default('', true) | length > 0
+      vars:
+        _source_config: "{{ (lookup('ansible.builtin.env', 'OCI_CONFIG_FILE') or '~/.oci/config') | expanduser }}"
+        _source_profile: "{{ lookup('ansible.builtin.env', 'OCI_CONFIG_PROFILE') or 'DEFAULT' }}"
+        _source_region: >-
+          {{ lookup('ansible.builtin.env', 'OCI_REGION')
+             or (lookup('ansible.builtin.ini', 'region', section=_source_profile, file=_source_config, default='')
+                 if _source_config is file else '') }}
+      ansible.builtin.assert:
+        that: standby_region == _source_region
+        fail_msg: >-
+          Cross-region Data Guard requires MAXIMUM_PERFORMANCE + ASYNC.
+          For same-region SYNC, omit standby_region or configure the primary region in OCI_REGION or the OCI profile.
+        quiet: true
+
+    - name: Find the OCIDs by name (read-only)
+      ansible.builtin.include_tasks: common/resolve.yml
+      vars:
+        resolve: [cdb, standby_db_home]
 
     - name: Step 1 – read the admin password (OCI Vault or ansible-vault)
       ansible.builtin.include_tasks: common/load_secrets.yml
@@ -69,6 +88,15 @@
     - name: Step 2 – add the standby (association model, oracle.oci)
       ansible.builtin.include_tasks: common/dg_association_create.yml
       when: dg_model == 'association'
+
+    - name: Check that the standby database is available
+      ansible.builtin.assert:
+        that: oci_out['lifecycle-state'] | default('') == 'AVAILABLE'
+        fail_msg: "Standby database state: {{ oci_out['lifecycle-state'] | default('missing from OCI response') }}"
+        quiet: true
+      when:
+        - dg_model == 'group'
+        - not ansible_check_mode
 
     - name: Show the result
       ansible.builtin.debug:

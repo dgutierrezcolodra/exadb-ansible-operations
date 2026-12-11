@@ -8,6 +8,3 @@
 
 - name: Wait until datapatch ends (work request)
   ansible.builtin.include_tasks: wait_operation.yml
-  vars:
-    wait_kind: database
-    wait_ocid: "{{ db_ocid }}"

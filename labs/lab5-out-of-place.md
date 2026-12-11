@@ -2,7 +2,7 @@
 
 **Time:** 40 min (most of it is waiting for OCI) · **Goal:** patch a CDB by moving it to a new Database Home.
 
-Out-of-place patching is the method that Oracle recommends: you create a new Database Home with the target version, then you move the database to it. Only the database that you move is affected, and the old home stays: to go back, you move the database back.
+For out-of-place patching, create a Database Home at the target patch level and move the CDB to it. The move affects the selected CDB and leaves the original home in place. If you plan to move the CDB back, first confirm that the original home meets [Oracle's requirements for a target Database Home](https://docs.oracle.com/en-us/iaas/exadatacloud/doc/ecs-manage-dbhomes.html).
 
 ## Steps
 
@@ -35,4 +35,4 @@ Out-of-place patching is the method that Oracle recommends: you create a new Dat
 ## Check
 
 - In the OCI Console, the CDB `LAB<XY>` is in `lab-<xy>-v2`, with the new version. The home `lab-<xy>-v1` is still there, empty.
-- The playbook found the CDB by its name, in every home of the VM Cluster: you didn't write any OCID.
+- The playbook used `cdb_name` to find the CDB inside the source home set in `db_home_name`.

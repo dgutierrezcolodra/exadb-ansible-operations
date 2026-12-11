@@ -19,6 +19,3 @@
 
 - name: Wait until the operation ends (work request)
   ansible.builtin.include_tasks: wait_operation.yml
-  vars:
-    wait_kind: vm_cluster
-    wait_ocid: "{{ vmc_ocid }}"

@@ -38,8 +38,10 @@
     - name: Show the new Database Home
       ansible.builtin.debug:
         msg: "Database Home {{ db_home_display_name }} is ready ({{ created_db_home_ocid }})"
+      when: not ansible_check_mode
 
     - name: Step 3 – show the new CDB (then set db_home_name and cdb_name in the configuration)
       ansible.builtin.include_tasks: common/list_databases.yml
       vars:
         list_db_home_ocid: "{{ created_db_home_ocid }}"
+      when: not ansible_check_mode

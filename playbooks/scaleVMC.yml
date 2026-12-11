@@ -1,7 +1,7 @@
 ---
 # scaleVMC.yml – scale the VM Cluster: CPU (and memory or storage).
 # Tool: oracle.oci
-# 0 shuts down the VM Cluster and stops its billing: you must also pass -e confirm_shutdown=true.
+# Setting cpu_core_count or ocpu_count to 0 shuts down the VM Cluster and requires -e confirm_shutdown=true.
 # Monthly infrastructure maintenance: no scaling to 0 from 10 minutes before the start.
 # On Google Cloud: one owner per field. In the Google stack, ignore what changes in OCI
 # (see docs/one-owner-per-field.md).
@@ -27,8 +27,11 @@
         that:
           - (cpu_core_count is defined) or (ocpu_count is defined) or (memory_size_in_gbs is defined)
             or (db_node_storage_size_in_gbs is defined) or (data_storage_size_in_tbs is defined)
-          - (cpu_core_count | default(1) | int != 0) or (confirm_shutdown | default(false) | bool)
-        fail_msg: "Pass -e cpu_core_count=<n> (or memory/storage). 0 shuts down the VM Cluster: add -e confirm_shutdown=true"
+          - (cpu_core_count | default(1) | int != 0 and ocpu_count | default(1) | float != 0)
+            or (confirm_shutdown | default(false) | bool)
+        fail_msg: >-
+          Set cpu_core_count, ocpu_count, memory or storage.
+          To shut down the VM Cluster by setting either CPU count to 0, add -e confirm_shutdown=true.
         quiet: true
 
     - name: Step 1 – scale the VM Cluster
