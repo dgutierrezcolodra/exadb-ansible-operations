@@ -3,14 +3,18 @@
 ## Steps
 
 1. Use a Linux VM with Python 3.13 or later, for example a Compute Engine VM in the VPC of your VM Cluster.
-2. Download and extract the source archive for this release, or clone the tagged version with Git.
+2. Open Bash on the control node. The workshop uses two folders under `~/exadb-workshop`. Start by getting the playbooks.
 
    ```bash
+   mkdir -p ~/exadb-workshop
+   cd ~/exadb-workshop
    git clone --branch v1.0.1 --single-branch https://github.com/dgutierrezcolodra/exadb-ansible-operations.git
    cd exadb-ansible-operations
    ```
 
-3. From the repository root (or the extracted archive), install Ansible, the OCI collection and the OCI CLI.
+   If you received a source archive, extract it under `~/exadb-workshop`, name the extracted folder `exadb-ansible-operations` and open Bash in that folder.
+
+3. From the folder containing `ansible.cfg`, install Ansible, the OCI collection and the OCI CLI.
 
    ```bash
    python3 -m venv .venv && source .venv/bin/activate

@@ -15,7 +15,7 @@
      -e "db_home_display_name=lab-${LAB_ID:?Set your lab initials}-v1" -e "new_cdb_name=LAB${LAB_ID}" -e "new_pdb_name=LAB${LAB_ID}P1"
    ```
 
-3. Save the actual names in your dev configuration. For initials `JD`, use the following values.
+3. Save the actual names in `$CFG/exadb-a.yml`. For initials `JD`, use the following values.
 
    ```yaml
    db_home_name: lab-JD-v1

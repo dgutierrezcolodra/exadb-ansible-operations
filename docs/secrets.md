@@ -31,11 +31,10 @@ For a regional failover, keep a usable copy of the admin secret in the surviving
 
 ## Option 2 – ansible-vault
 
-Create the encrypted file next to the dev inventory. Run these commands from the code repository.
+Create the encrypted file next to the dev inventory. From the code repository, use the same `CFG` as your playbooks. [Set the configuration path](../labs/README.md#where-to-run-the-commands)
 
 ```bash
-CFG="../nonprod-sales/dev/eu-frankfurt-1/exadb"
-mkdir -p "$CFG/group_vars/all"
+mkdir -p "${CFG:?Set CFG to your dev configuration folder}/group_vars/all"
 ansible-vault create "$CFG/group_vars/all/vault.yml"
 ```
 

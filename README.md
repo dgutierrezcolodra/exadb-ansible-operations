@@ -6,6 +6,8 @@ Use these playbooks to operate an Exadata VM Cluster on Oracle AI Database@Googl
 
 ## First run in dev
 
+Start with the [workshop index](labs/README.md) for the full route from installation to cleanup.
+
 1. Prepare a Linux control node with Python 3.13 or later and your dev OCI profile. Setting up a new API-key profile requires the user and tenancy OCIDs once. [Install and check access](labs/lab0-control-node.md)
 2. Copy the dev configuration and enter your project number, OCI region and VM Cluster name. The setup instructions set `CFG` to your configuration folder. [Configure your environment](labs/lab1-configuration.md)
 3. From the code repository, run the read-only cluster check.

@@ -5,7 +5,7 @@ For out-of-place patching, create a Database Home at the target patch level and 
 
 ## Steps
 
-1. In the dev configuration, set `image_name` to the image with the additional one-off patch and `new_db_home_name` to your target home. Keep `db_home_name` pointing to the Lab 3 home until the move succeeds. For initials `JD`, the target could be:
+1. In `$CFG/exadb-a.yml`, set `image_name` to the image with the additional one-off patch and `new_db_home_name` to your target home. Keep `db_home_name` pointing to the Lab 3 home until the move succeeds. For initials `JD`, the target could be:
 
    ```yaml
    image_name: img-sales-oneoff   # use your target image name
@@ -15,7 +15,7 @@ For out-of-place patching, create a Database Home at the target patch level and 
 2. Create the new, empty Database Home from that image:
 
    ```bash
-   ansible-playbook playbooks/createOH.yml -i "$CFG/dbhosts.oci.yml" -e "@$CFG/exadb-a.yml" -e "db_home_display_name=lab-${LAB_ID}-v2"
+   ansible-playbook playbooks/createOH.yml -i "$CFG/dbhosts.oci.yml" -e "@$CFG/exadb-a.yml" -e "db_home_display_name=lab-${LAB_ID:?Use the initials from Lab 3}-v2"
    ```
 
 3. Move your lab CDB to the target home.

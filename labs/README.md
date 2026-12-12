@@ -20,7 +20,27 @@ Start on the control node and work through the labs in order. Labs 0–2 check a
 - Two available database software images in the dev compartment. For Lab 3, use the current Release Update. For Lab 5, use a second image at that Release Update with an additional approved one-off patch. Get both image names and the patch number from your DBA team. [Oracle database software images](https://docs.oracle.com/en-us/iaas/exadatacloud/doc/ecc-manage-images.html)
 - A Git platform (for example GitHub) for your configuration repository.
 
-Run the workshop in one Bash session from the code repository root. You’ll reuse `CFG` (your dev configuration folder) and `LAB_ID` (your initials) through cleanup.
+## Where to run the commands
+
+Lab 0 puts the playbooks in `~/exadb-workshop/exadb-ansible-operations/`. Run the workshop commands from that folder. The `labs/` directory holds the instructions.
+
+Lab 1 puts your private configuration beside the playbooks in `~/exadb-workshop/nonprod-workshop/`. In Bash, `$CFG` points to its `dev/<region>/exadb/` folder. Edit `$CFG/exadb-a.yml` for resource names and `$CFG/dbhosts.oci.yml` for inventory.
+
+Keep the same Bash session through cleanup. If you open a new terminal after Lab 1, restore your settings before continuing.
+
+```bash
+cd ~/exadb-workshop/exadb-ansible-operations
+source .venv/bin/activate
+read -rp "OCI region used in Lab 1: " REGION
+CFG="../nonprod-workshop/dev/${REGION:?}/exadb"
+ls "$CFG/exadb-a.yml" "$CFG/dbhosts.oci.yml"
+```
+
+If you already started Lab 3, set `LAB_ID` to the same two uppercase initials you used to create the resources.
+
+```bash
+read -rp "Initials used in Lab 3: " LAB_ID
+```
 
 ## Clean up (after lab 6)
 
