@@ -1,6 +1,6 @@
 # Operations
 
-Run commands from the code repository with the dev configuration folder (`CFG`) you set in the workshop. For example, to list available GI patches:
+Run commands from the code repository using the dev configuration folder (`CFG`) from [Lab 1](../labs/lab1-configuration.md). Operations that run over SSH also need network access from the control node to the VM Cluster. To list available Grid Infrastructure (GI) patches, run the following command.
 
 ```bash
 ansible-playbook playbooks/listVMCGIupdates.yml -i "$CFG/dbhosts.oci.yml" -e "@$CFG/exadb-a.yml"

@@ -18,4 +18,6 @@ read -rp "VM Cluster OCID: " CLUSTER_ID
 oci db db-home list --compartment-id "$COMPARTMENT_ID" --vm-cluster-id "$CLUSTER_ID" --all
 ```
 
-The JSON output lists the same homes. [Clean up the lab resources](README.md#clean-up-after-lab-6)
+The JSON output should list the same homes.
+
+[Finish the workshop and clean up](README.md#clean-up-after-lab-6)

@@ -1,9 +1,7 @@
 # Lab 0 – Install the control node
 
-## Steps
-
-1. Use a Linux VM with Python 3.13 or later, for example a Compute Engine VM in the VPC of your VM Cluster.
-2. Open Bash on the control node. The workshop uses two folders under `~/exadb-workshop`. Start by getting the playbooks.
+1. Open Bash on your Linux control node. Check that `python3 --version` reports 3.13 or later and that `git --version` works.
+2. Get the workshop playbooks.
 
    ```bash
    mkdir -p ~/exadb-workshop
@@ -22,7 +20,7 @@
    ansible-galaxy collection install -r requirements.yml
    ```
 
-4. The workshop uses the `DEFAULT` profile in `~/.oci/config`. If it already points to your dev identity and cluster region, go to step 5. For a new API key, have your OCI user OCID, tenancy OCID and the OCI region of your dev VM Cluster ready. Run the setup command and follow its prompts.
+4. If the `DEFAULT` profile in `~/.oci/config` already uses your dev identity and region, go to step 5. Otherwise, get your user OCID, tenancy OCID and dev OCI region from your administrator and configure an API key.
 
    ```bash
    oci setup config
@@ -37,16 +35,6 @@
    ansible localhost -m oracle.oci.oci_object_storage_namespace_facts
    ```
 
-## Expected result
-
-- Both commands return the Object Storage namespace of your tenancy.
-- Deprecation warnings about `ansible.module_utils._text` or `six` are expected with `oracle.oci` 5.5.0 on ansible-core 2.22.
-
-## Check
-
-```bash
-ansible --version          # ansible-core 2.22 or 2.23
-oci --version              # 3.97.1
-```
+Both commands should return the same Object Storage namespace. If they differ or either fails, check the profile and API key before continuing. Check the installed versions with `ansible --version` (core 2.22 or 2.23) and `oci --version` (3.97.1). [Troubleshooting](../docs/operations.md#when-it-fails)
 
 [Next: Your configuration repository](lab1-configuration.md)

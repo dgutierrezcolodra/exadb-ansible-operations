@@ -1,6 +1,6 @@
 # Lab 2 – Check the dev cluster
 
-Read the VM Cluster from the code repository.
+Run your first playbook from the code repository. `-i` selects your inventory and `-e "@$CFG/exadb-a.yml"` loads your dev resource names.
 
 ```bash
 ansible-playbook playbooks/getFacts.yml -i "$CFG/dbhosts.oci.yml" -e "@$CFG/exadb-a.yml"
@@ -8,7 +8,7 @@ ansible-playbook playbooks/getFacts.yml -i "$CFG/dbhosts.oci.yml" -e "@$CFG/exad
 
 Check the cluster name, GI version and VM hostnames against **Manage in OCI**. The recap should show `changed=0` and `failed=0`. Add `-v` if you also want the guest VM image version (`system_version`).
 
-To see what happens when the cluster name is wrong, run the same read with a name that does not exist.
+**Optional.** Try a cluster name that does not exist.
 
 ```bash
 ansible-playbook playbooks/getFacts.yml -i "$CFG/dbhosts.oci.yml" -e "@$CFG/exadb-a.yml" -e vm_cluster_name=does-not-exist

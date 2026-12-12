@@ -1,6 +1,6 @@
 # Hands-on labs
 
-These exercises follow *Cloud Operations for ExaDB-D: Ansible Patterns and Good Practices on Google Cloud*. You’ll use the playbooks from the session to create a database in dev, move it to a patched Database Home and verify the result in OCI.
+Work through Labs 0–6 in order, then clean up. Labs 0–2 are read-only in OCI. Lab 3 is the first to create resources.
 
 | Stage | Labs, in order | Time |
 |---|---|---|
@@ -8,7 +8,7 @@ These exercises follow *Cloud Operations for ExaDB-D: Ansible Patterns and Good 
 | Create | [3. Create a Database Home and CDB](lab3-home-cdb.md) · [4. Work with two PDBs](lab4-pdbs.md) | 45 min |
 | Patch and verify | [5. Move the CDB and check its new home](lab5-out-of-place.md) · [6. List both homes with the OCI CLI](lab6-oci-cli.md) | 55 min |
 
-Start Lab 0 with a Linux control node, Python 3.13 or later and your dev OCI identity. You can check your tools and OCI access before the VM Cluster is ready.
+For Lab 0, use a Linux machine with Bash, Git, Python 3.13 or later and a dev OCI identity. This machine is your **control node**. You can check access before the VM Cluster is ready.
 
 ## What you need for Labs 1–6
 
@@ -16,15 +16,17 @@ Start Lab 0 with a Linux control node, Python 3.13 or later and your dev OCI ide
 - A dev OCI identity that can list compartments, read the VM Cluster, DB nodes, VNICs and subnets, and manage the lab Database Homes and databases.
 - An OCI Vault in dev with three secrets for SYS, the TDE wallet and the PDB administrator. The dev identity must be able to list the vault and read the current value of each secret.
 - Two available database software images in the dev compartment. For Lab 3, use the current Release Update. For Lab 5, use a second image at that Release Update with an additional approved one-off patch. Get both image names and the patch number from your DBA team. [Oracle database software images](https://docs.oracle.com/en-us/iaas/exadatacloud/doc/ecc-manage-images.html)
-- A Git platform (for example GitHub) for your configuration repository.
+- Access to a Git platform where you can create a private repository and push changes.
 
 ## Where to run the commands
 
-Lab 0 puts the playbooks in `~/exadb-workshop/exadb-ansible-operations/`. Run the workshop commands from that folder. The `labs/` directory holds the instructions.
+Run playbooks from `~/exadb-workshop/exadb-ansible-operations/`. Lab 1 sets `$CFG` to your private configuration folder in the neighbouring `nonprod-workshop` repository. Edit `$CFG/exadb-a.yml` for resource names and `$CFG/dbhosts.oci.yml` for the inventory (the list of VMs Ansible discovers).
 
-Lab 1 puts your private configuration beside the playbooks in `~/exadb-workshop/nonprod-workshop/`. In Bash, `$CFG` points to its `dev/<region>/exadb/` folder. Edit `$CFG/exadb-a.yml` for resource names and `$CFG/dbhosts.oci.yml` for inventory.
+Keep the same Bash session through cleanup.
 
-Keep the same Bash session through cleanup. If you open a new terminal after Lab 1, restore your settings before continuing.
+<details>
+<summary>Returning in a new terminal after Lab 1?</summary>
+
 
 ```bash
 cd ~/exadb-workshop/exadb-ansible-operations
@@ -40,15 +42,24 @@ If you already started Lab 3, set `LAB_ID` to the same two uppercase initials yo
 read -rp "Initials used in Lab 3: " LAB_ID
 ```
 
+</details>
+
 ## Clean up (after lab 6)
 
-Check the CDB and both home names in the dev console before running these commands. They delete the lab CDB without a final backup, then remove its homes.
+**This deletes the lab CDB and its PDBs without a final backup.** In the dev console, confirm the CDB is in your `-v2` home and the `-v1` home is empty. Check both names against your Lab 3 initials.
 
 ```bash
 ansible-playbook playbooks/deleteResources.yml -i "${CFG:?Set CFG as in lab 1}/dbhosts.oci.yml" -e "@$CFG/exadb-a.yml" -e confirm_delete=true \
   -e "delete_cdb_name=LAB${LAB_ID:?Use the initials from lab 3}" -e "delete_db_home_name=lab-${LAB_ID}-v2" -e perform_final_backup=false
+```
+
+Once that succeeds, remove the empty source home.
+
+```bash
 ansible-playbook playbooks/deleteResources.yml -i "${CFG:?Set CFG as in lab 1}/dbhosts.oci.yml" -e "@$CFG/exadb-a.yml" -e confirm_delete=true \
   -e "delete_db_home_name=lab-${LAB_ID:?Use the initials from lab 3}-v1"
 ```
+
+After both commands succeed, confirm in OCI that the lab CDB and both lab homes have been removed.
 
 [Find another operation](../docs/operations.md)
