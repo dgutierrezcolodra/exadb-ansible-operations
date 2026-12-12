@@ -2,11 +2,11 @@
 
 Use these playbooks to operate an Exadata VM Cluster on Oracle AI Database@Google Cloud. You can inspect the cluster, create databases, apply patches and manage Data Guard.
 
+**Coming from the presentation?** Open the [hands-on labs](labs/README.md) and start with Lab 0 on your control node.
+
 **You can run every playbook without entering resource OCIDs.** Use the resource names shown in OCI. For GI and guest OS patches, choose a version from the cluster’s update list. For a Database Home patch, choose the software image by name. Ansible looks up the IDs and stops if a lookup finds zero or multiple matches.
 
 ## First run in dev
-
-Start with the [workshop index](labs/README.md) for the full route from installation to cleanup.
 
 1. Prepare a Linux control node with Python 3.13 or later and your dev OCI profile. Setting up a new API-key profile requires the user and tenancy OCIDs once. [Install and check access](labs/lab0-control-node.md)
 2. Copy the dev configuration and enter your project number, OCI region and VM Cluster name. The setup instructions set `CFG` to your configuration folder. [Configure your environment](labs/lab1-configuration.md)

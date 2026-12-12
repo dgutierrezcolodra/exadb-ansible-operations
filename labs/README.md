@@ -1,18 +1,16 @@
 # Hands-on labs
 
-Start on the control node and work through the labs in order. Labs 0–2 check access and read the dev cluster. Labs 3–5 create two Database Homes, a CDB and two PDBs, then move the CDB. Lab 6 lists the homes before cleanup.
+These exercises follow *Cloud Operations for ExaDB-D: Ansible Patterns and Good Practices on Google Cloud*. You’ll use the playbooks from the session to create a database in dev, move it to a patched Database Home and verify the result in OCI.
 
-| Lab | Time | You do |
+| Stage | Labs, in order | Time |
 |---|---|---|
-| [0 – Install the control node](lab0-control-node.md) | 15 min | Install Ansible, the collection and the OCI CLI. Test the access. |
-| [1 – Your configuration repository](lab1-configuration.md) | 20 min | Create your configuration repository and fill in the names of your dev resources. |
-| [2 – Facts by name, no OCIDs](lab2-facts.md) | 15 min | Read the VM Cluster and its VMs. See how the playbooks find the OCIDs from the names. |
-| [3 – A Database Home and a CDB](lab3-home-cdb.md) | 30 min | Create a Database Home with a CDB and its first PDB. |
-| [4 – Two PDBs](lab4-pdbs.md) | 15 min | Add a second PDB, run it again, restart it. |
-| [5 – Out-of-place patching](lab5-out-of-place.md) | 40 min | Move the CDB to a home with the target patch. |
-| [6 – One OCI CLI call](lab6-oci-cli.md) | 15 min | List the homes and check the result. |
+| Get ready | [0. Check tools and OCI access](lab0-control-node.md) · [1. Set up your configuration](lab1-configuration.md) · [2. Read the cluster by name](lab2-facts.md) | 50 min |
+| Create | [3. Create a Database Home and CDB](lab3-home-cdb.md) · [4. Work with two PDBs](lab4-pdbs.md) | 45 min |
+| Patch and verify | [5. Move the CDB and check its new home](lab5-out-of-place.md) · [6. List both homes with the OCI CLI](lab6-oci-cli.md) | 55 min |
 
-## Before you start
+Start Lab 0 with a Linux control node, Python 3.13 or later and your dev OCI identity. You can check your tools and OCI access before the VM Cluster is ready.
+
+## What you need for Labs 1–6
 
 - An ExaDB-D VM Cluster in your dev environment on Oracle AI Database@Google Cloud.
 - A dev OCI identity that can list compartments, read the VM Cluster, DB nodes, VNICs and subnets, and manage the lab Database Homes and databases.
