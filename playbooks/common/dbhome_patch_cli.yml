@@ -1,6 +1,5 @@
 ---
-# common/dbhome_patch_cli.yml – in-place Database Home patch with the OCI CLI, for the options that
-# oracle.oci 5.5.0 doesn't have:
+# Both actions use the image OCID and the same CLI patch options.
 #   skip_datapatch   – true: patch without datapatch (January 2026); run datapatch later (runDatapatch.yml)
 #   skip_closed_pdbs – true: datapatch skips the closed PDBs (January 2026)
 #   older_release  – true: N-1 / N-2 image (October 2026 acknowledgment)
@@ -27,3 +26,13 @@
 
 - name: Wait until the patch ends (work request)
   ansible.builtin.include_tasks: wait_operation.yml
+  vars:
+    wait_timeout_seconds: "{{ db_home_wait_timeout | default(28800) }}"
+
+- name: Report the completed patch action
+  ansible.builtin.debug:
+    msg: >-
+      {{ patch_action }} succeeded for image {{ image_ocid }} (work request {{ oci_work_request }}).
+      {{ 'Run runDatapatch.yml for each database in this home.'
+         if patch_action == 'APPLY' and skip_datapatch | default(false) | bool else '' }}
+  when: not ansible_check_mode

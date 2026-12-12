@@ -1,7 +1,7 @@
 ---
 # common/dg_association_action.yml – role change with the Data Guard association model (oracle.oci).
 # Inputs:  dg_action (switchover | failover | reinstate), dga_ocid, admin_password
-#          dg_database_ocid – switchover: the primary · failover: the standby · reinstate: the old primary
+#          dg_database_ocid – switchover: the primary · failover: the standby · reinstate: the current primary
 #          dg_region – optional: the region of that database (cross-region standby)
 - name: "Data Guard role change (oracle.oci.oci_database_data_guard_association_actions): {{ dg_action }}"
   oracle.oci.oci_database_data_guard_association_actions:
@@ -13,3 +13,22 @@
     wait_timeout: "{{ dg_wait_timeout | default(14400) }}"
   register: dga_action_result
   no_log: true
+
+- name: Verify the roles reported by the association
+  oracle.oci.oci_database_data_guard_association_facts:
+    database_id: "{{ dg_database_ocid }}"
+    data_guard_association_id: "{{ dga_ocid }}"
+    region: "{{ dg_region | default('', true) or omit }}"
+  register: _after_action
+  failed_when: not _roles_match
+  until: _roles_match
+  retries: "{{ wait_retries | default(12) }}"
+  delay: "{{ wait_delay | default(10) }}"
+  when: not ansible_check_mode
+  vars:
+    _roles_match: >-
+      {{ _after_action.data_guard_associations | default([]) | length == 1
+         and _after_action.data_guard_associations[0].role == _expected_role
+         and (dg_action == 'failover' or _after_action.data_guard_associations[0].peer_role == _expected_peer) }}
+    _expected_role: "{{ 'STANDBY' if dg_action == 'switchover' else 'PRIMARY' }}"
+    _expected_peer: "{{ 'PRIMARY' if dg_action == 'switchover' else 'STANDBY' }}"

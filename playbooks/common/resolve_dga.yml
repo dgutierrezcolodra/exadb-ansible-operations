@@ -13,7 +13,10 @@
 - name: Keep the one association with the other database
   ansible.builtin.include_tasks: resolve_pick.yml
   vars:
-    pick_items: "{{ _dga.data_guard_associations | selectattr('peer_database_id', 'equalto', dga_peer_ocid) | list }}"
+    # During failover the source may be unreachable. Require a single live association on the target.
+    pick_items: >-
+      {{ _dga.data_guard_associations | selectattr('peer_database_id', 'equalto', dga_peer_ocid) | list
+         if dga_peer_ocid else _dga.data_guard_associations }}
     pick_what: Data Guard association
     pick_name: "{{ cdb_name }}"
     pick_key: dga

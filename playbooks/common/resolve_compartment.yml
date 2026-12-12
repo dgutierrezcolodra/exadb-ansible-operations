@@ -6,6 +6,7 @@
 # Inputs:  rc_name – compartment name · rc_fact – fact to set · _tenancy_ocid (common/resolve.yml)
 - name: "List the compartments named {{ rc_name }}"
   oracle.oci.oci_identity_compartment_facts:
+    region: "{{ _identity_region | default('', true) or omit }}"
     parent_compartment_id: "{{ _tenancy_ocid }}"
     compartment_id_in_subtree: true
     access_level: ACCESSIBLE

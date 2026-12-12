@@ -1,7 +1,6 @@
 ---
 # patchInPlaceCDB-apply.yml – in-place Database Home patch: every database in the home restarts, node by node.
-# Tool: oracle.oci; OCI CLI for skip_datapatch=true or skip_closed_pdbs=true (January 2026),
-# or older_release=true (October 2026).
+# Tool: OCI CLI. Pass the same datapatch and release options to precheck and apply.
 # Run patchInPlaceCDB-precheck.yml first. With Data Guard and Standby-First certified patches:
 # patch the standby first, then the primary.
 # Usage:
@@ -11,10 +10,6 @@
   hosts: localhost
   connection: local
   gather_facts: false
-  vars:
-    use_cli: >-
-      {{ (skip_datapatch | default(false) | bool) or (skip_closed_pdbs | default(false) | bool)
-         or (older_release | default(false) | bool) }}
   tasks:
     - name: Check the inputs
       ansible.builtin.include_tasks: common/check_vars.yml
@@ -25,20 +20,7 @@
       ansible.builtin.include_tasks: common/resolve.yml
       vars:
         resolve: [db_home, image]
-    - name: Step 1 – apply (oracle.oci)
+    - name: Run the Database Home patch apply
       ansible.builtin.include_tasks: common/dbhome_patch.yml
-      when: not (use_cli | bool)
       vars:
         patch_action: APPLY
-
-    - name: Step 1 – apply (OCI CLI, datapatch options or older release)
-      ansible.builtin.include_tasks: common/dbhome_patch_cli.yml
-      when: use_cli | bool
-      vars:
-        patch_action: APPLY
-
-    - name: Next step
-      ansible.builtin.debug:
-        msg: >-
-          {{ 'Datapatch was skipped: run playbooks/runDatapatch.yml for each database of the home.'
-             if skip_datapatch | default(false) | bool else 'Patch applied with datapatch (default).' }}

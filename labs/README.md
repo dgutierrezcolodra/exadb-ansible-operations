@@ -1,6 +1,6 @@
 # Hands-on labs
 
-Labs for the workshop *ExaDB-D Ansible Operations on Oracle AI Database@Google Cloud*. Start with Lab 0 to check your OCI access. Labs 1 and 2 use your **dev VM Cluster** to check the inventory and read its state. Labs 3 to 5 make changes in dev, and Lab 6 reads back the result. Follow the labs in order.
+Start on the control node and work through the labs in order. Labs 0–2 check access and read the dev cluster. Labs 3–5 create two Database Homes, a CDB and two PDBs, then move the CDB. Lab 6 lists the homes before cleanup.
 
 | Lab | Time | You do |
 |---|---|---|
@@ -9,37 +9,28 @@ Labs for the workshop *ExaDB-D Ansible Operations on Oracle AI Database@Google C
 | [2 – Facts by name, no OCIDs](lab2-facts.md) | 15 min | Read the VM Cluster and its VMs. See how the playbooks find the OCIDs from the names. |
 | [3 – A Database Home and a CDB](lab3-home-cdb.md) | 30 min | Create a Database Home with a CDB and its first PDB. |
 | [4 – Two PDBs](lab4-pdbs.md) | 15 min | Add a second PDB, run it again, restart it. |
-| [5 – Out-of-place patching](lab5-out-of-place.md) | 40 min | Create a new Database Home with a newer image and move the CDB to it. |
-| [6 – One OCI CLI call](lab6-oci-cli.md) | 15 min | Run a playbook that calls the OCI CLI, read it, and run the same command by hand. |
+| [5 – Out-of-place patching](lab5-out-of-place.md) | 40 min | Move the CDB to a home with the target patch. |
+| [6 – One OCI CLI call](lab6-oci-cli.md) | 15 min | List the homes and check the result. |
 
 ## Before you start
 
-- A dev VM Cluster on Oracle AI Database@Google Cloud for Labs 1 to 6. You can run Lab 0 with an OCI identity before the cluster is ready.
-- An OCI identity for dev, in an OD@GCP group (for example `odbg-db-family-administrators`), that can also list the compartments (`inspect compartments in tenancy`).
-- An OCI Vault in dev with three secrets: the admin (SYS) password, the TDE wallet password and the PDB admin password.
-- For lab 5: a database software image with a newer Release Update than the image of lab 3. Your instructor gives you its name, or you create it with `createDBSWImage.yml` (start it during lab 3: it takes time).
+- An ExaDB-D VM Cluster in your dev environment on Oracle AI Database@Google Cloud.
+- A dev OCI identity that can list compartments, read the VM Cluster, DB nodes, VNICs and subnets, and manage the lab Database Homes and databases.
+- An OCI Vault in dev with three secrets for SYS, the TDE wallet and the PDB administrator. The dev identity must be able to list the vault and read the current value of each secret.
+- Two available database software images in the dev compartment. For Lab 3, use the current Release Update. For Lab 5, use a second image at that Release Update with an additional approved one-off patch. Get both image names and the patch number from your DBA team. [Oracle database software images](https://docs.oracle.com/en-us/iaas/exadatacloud/doc/ecc-manage-images.html)
 - A Git platform (for example GitHub) for your configuration repository.
 
-## Rules
-
-- **Dev only.** Every command uses the files of your dev folder (`$CFG`).
-- **Your own names.** In these labs, `<xy>` means your initials, in lowercase or uppercase as shown, so that your resources don't collide with the resources of other people.
-- **Names, not OCIDs.** Your configuration has names. The playbooks find the OCIDs at runtime, and a name must match exactly one resource.
-- **Code and configuration apart.** You change only your configuration repository, never the code.
-
-Each lab has the same parts: goal, steps, expected result, and check.
+Run the workshop in one Bash session from the code repository root. You’ll reuse `CFG` (your dev configuration folder) and `LAB_ID` (your initials) through cleanup.
 
 ## Clean up (after lab 6)
 
-Delete what you created, in this order. The CDB is a lab database: no final backup.
+Check the CDB and both home names in the dev console before running these commands. They delete the lab CDB without a final backup, then remove its homes.
 
 ```bash
-ansible-playbook playbooks/deleteResources.yml -i $CFG/dbhosts.oci.yml -e @$CFG/exadb-a.yml -e confirm_delete=true \
-  -e delete_cdb_name=LAB<XY> -e delete_db_home_name=lab-<xy>-v2 -e perform_final_backup=false
-ansible-playbook playbooks/deleteResources.yml -i $CFG/dbhosts.oci.yml -e @$CFG/exadb-a.yml -e confirm_delete=true \
-  -e delete_db_home_name=lab-<xy>-v1
+ansible-playbook playbooks/deleteResources.yml -i "${CFG:?Set CFG as in lab 1}/dbhosts.oci.yml" -e "@$CFG/exadb-a.yml" -e confirm_delete=true \
+  -e "delete_cdb_name=LAB${LAB_ID:?Use the initials from lab 3}" -e "delete_db_home_name=lab-${LAB_ID}-v2" -e perform_final_backup=false
+ansible-playbook playbooks/deleteResources.yml -i "${CFG:?Set CFG as in lab 1}/dbhosts.oci.yml" -e "@$CFG/exadb-a.yml" -e confirm_delete=true \
+  -e "delete_db_home_name=lab-${LAB_ID:?Use the initials from lab 3}-v1"
 ```
 
-## More examples
-
-The labs use a few playbooks. The repository has more operations, all with the same pattern: Data Guard (add a standby, switchover, snapshot standby), VM Cluster updates (guest OS, GI, Exadata Live Update), in-place patching, scaling, infrastructure maintenance, and dbaascli over SSH. See the list in the [main README](../README.md#operations), and run them in dev first.
+[Find another operation](../docs/operations.md)

@@ -1,7 +1,8 @@
 ---
 # common/oci_cli.yml – run one OCI CLI command (same API, IAM policies and work requests as the modules).
 # Inputs:  oci_args   – list of arguments after "oci" (argv, no shell)
-#          oci_secret – true when a password is on the command line (hides the task output)
+#          oci_secret_input – optional mapping of sensitive CLI options, passed as JSON on stdin
+#          oci_secret – optionally suppress output for other sensitive commands
 #          oci_change – false for read-only commands (default true)
 #          oci_region – optional: another OCI region (for example the region of a cross-region standby)
 # Outputs: oci_out          – the "data" part of the JSON answer ({} when there is no output)
@@ -10,14 +11,26 @@
 # Add --force where the CLI asks for a confirmation.
 - name: Run the OCI CLI
   ansible.builtin.command:
-    argv: "{{ ['oci'] + _region + oci_args }}"
+    expand_argument_vars: false
+    argv: >-
+      {{ ['oci'] + _region + _profile + _config + _auth + ['--output', 'json'] + oci_args
+         + (['--from-json', 'file:///dev/stdin'] if oci_secret_input is defined else []) }}
+    stdin: "{{ oci_secret_input | to_json if oci_secret_input is defined else omit }}"
   register: cli
-  changed_when: oci_change | default(true)
-  no_log: "{{ oci_secret | default(false) }}"
+  changed_when: not ansible_check_mode and oci_change | default(true)
+  no_log: "{{ oci_secret_input is defined or oci_secret | default(false) | bool }}"
   vars:
-    _region: "{{ ['--region', oci_region] if oci_region | default('') | length > 0 else [] }}"
+    _region_name: "{{ oci_region | default('') or lookup('env', 'OCI_REGION') }}"
+    _profile_name: "{{ lookup('env', 'OCI_CONFIG_PROFILE') }}"
+    _config_file: "{{ lookup('env', 'OCI_CONFIG_FILE') }}"
+    _auth_type: "{{ lookup('env', 'OCI_ANSIBLE_AUTH_TYPE') }}"
+    _region: "{{ ['--region', _region_name] if _region_name else [] }}"
+    _profile: "{{ ['--profile', _profile_name] if _profile_name else [] }}"
+    _config: "{{ ['--config-file', _config_file] if _config_file else [] }}"
+    _auth: "{{ ['--auth', _auth_type] if _auth_type else [] }}"
 
 - name: Parse the JSON answer
   ansible.builtin.set_fact:
     oci_out: "{{ (cli.stdout | from_json).data | default({}) if cli.stdout | length > 0 else {} }}"
     oci_work_request: "{{ (cli.stdout | from_json)['opc-work-request-id'] | default('') if cli.stdout | length > 0 else '' }}"
+  no_log: "{{ oci_secret_input is defined or oci_secret | default(false) | bool }}"

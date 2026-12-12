@@ -1,24 +1,22 @@
 ---
-# common/pick_vm.yml – choose ONE VM of the dynamic inventory by names, for the SSH plays.
-# The inventory (dbhosts.oci.yml, oracle.oci inventory plugin) gives every VM the host variables
-# db_system_display_name (= VM Cluster name) and hostname. No IP address in the configuration.
-# Inputs:  vm_cluster_name, db_node_name (host name of the VM)
-# Output:  group target_vm with that one VM – the next play uses hosts: target_vm
+# Select the SSH host corresponding to the DB node returned by OCI.
+# The inventory plugin exposes the node OCID as the host variable id.
 - name: Find the VM in the dynamic inventory
   ansible.builtin.set_fact:
     _vm_hosts: >-
       {{ groups['db_hosts'] | default([]) | map('extract', hostvars)
-         | selectattr('db_system_display_name', 'defined')
-         | selectattr('db_system_display_name', 'equalto', vm_cluster_name)
-         | selectattr('hostname', 'equalto', db_node_name)
+         | selectattr('id', 'defined')
+         | selectattr('id', 'equalto', db_node_ocid)
          | map(attribute='inventory_hostname') | list }}
 
 - name: Check that exactly one VM matches
   ansible.builtin.assert:
-    that: _vm_hosts | length == 1
+    that:
+      - _vm_hosts | length == 1
+      - groups.get('target_vm', []) | difference(_vm_hosts) | length == 0
     fail_msg: >-
       {{ _vm_hosts | length }} VMs named '{{ db_node_name }}' in VM Cluster '{{ vm_cluster_name }}'.
-      Check the names and the inventory: ansible-inventory -i $CFG/dbhosts.oci.yml --graph
+      Expected one host for {{ db_node_ocid }} and no other hosts in target_vm. Check the inventory: ansible-inventory -i $CFG/dbhosts.oci.yml --graph
     quiet: true
 
 - name: Put the VM in the group target_vm

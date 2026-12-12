@@ -1,29 +1,32 @@
 # Lab 0 – Install the control node
 
-**Time:** 15 min · **Goal:** a control node that can call OCI.
-
 ## Steps
 
 1. Use a Linux VM with Python 3.13 or later, for example a Compute Engine VM in the VPC of your VM Cluster.
-2. Get the code, at a released tag:
+2. Download and extract the source archive for this release, or clone the tagged version with Git.
 
    ```bash
-   git clone --branch v1.0.0 https://github.com/dgutierrezcolodra/exadb-ansible-operations.git
+   git clone --branch v1.0.1 --single-branch https://github.com/dgutierrezcolodra/exadb-ansible-operations.git
    cd exadb-ansible-operations
+   ```
+
+3. From the repository root (or the extracted archive), install Ansible, the OCI collection and the OCI CLI.
+
+   ```bash
    python3 -m venv .venv && source .venv/bin/activate
-   pip install -r requirements.txt
+   python -m pip install -r requirements.txt
    ansible-galaxy collection install -r requirements.yml
    ```
 
-3. Configure the OCI access of **your dev identity**:
+4. The workshop uses the `DEFAULT` profile in `~/.oci/config`. If it already points to your dev identity and cluster region, go to step 5. For a new API key, have your OCI user OCID, tenancy OCID and the OCI region of your dev VM Cluster ready. Run the setup command and follow its prompts.
 
    ```bash
-   oci setup config          # API key in ~/.oci/config (or use the profile that your administrator gives you)
+   oci setup config
    ```
 
-   The playbooks read the tenancy from this file (`tenancy`), or from the variable `OCI_TENANCY`.
+   If you generated a key pair, open your OCI user profile, go to **API keys** and upload the public key (`oci_api_key_public.pem` by default). Keep the private key on the control node. [OCI CLI setup](https://docs.oracle.com/en-us/iaas/Content/API/SDKDocs/cliinstall.htm)
 
-4. Test the access, once with the OCI CLI and once with the collection:
+5. Test the access, once with the OCI CLI and once with the collection:
 
    ```bash
    oci os ns get
@@ -41,3 +44,5 @@
 ansible --version          # ansible-core 2.22 or 2.23
 oci --version              # 3.97.1
 ```
+
+[Next: Your configuration repository](lab1-configuration.md)

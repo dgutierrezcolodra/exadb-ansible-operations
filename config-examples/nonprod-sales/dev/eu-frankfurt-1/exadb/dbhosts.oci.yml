@@ -3,8 +3,7 @@
 #   ansible-inventory -i $CFG/dbhosts.oci.yml --graph
 # The runner of dev uses its own OCI identity: non-production and production never share it.
 # No OCIDs: without "compartments", the plugin searches every compartment that the identity of the
-# runner can read. Each VM gets the host variables db_system_display_name (its VM Cluster) and
-# hostname; the playbooks choose a VM by these NAMES (common/pick_vm.yml).
+# runner can read. SSH playbooks match the resolved DB node OCID to the inventory host's id.
 # Groups: exadb_dev = the VM Clusters named below · cluster_<VM Cluster name> = one VM Cluster.
 #   Ad hoc commands: always limit them, for example:  ansible exadb_dev -i $CFG/dbhosts.oci.yml -m ansible.builtin.ping
 plugin: oracle.oci.oci

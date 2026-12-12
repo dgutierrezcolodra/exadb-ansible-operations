@@ -25,14 +25,14 @@
 - name: Work out what to find (and what it depends on)
   ansible.builtin.set_fact:
     _need: >-
-      {{ (resolve | map('extract', _closure) | flatten
-          + (['db_home'] if 'cdb' in resolve | map('extract', _closure) | flatten
-                         and _names_in.db_home | length > 0 else [])
-          + (['standby_db_home'] if 'standby_db' in resolve | map('extract', _closure) | flatten
-                                 and _names_in.standby_db_home | length > 0 else [])) | unique }}
+      {{ [_base_need,
+          ['db_home'] if 'cdb' in _base_need and _names_in.db_home | length > 0 else [],
+          ['standby_db_home'] if 'standby_db' in _base_need and _names_in.standby_db_home | length > 0 else []
+         ] | flatten | unique }}
     _names: "{{ _names_in }}"
     _resolved: "{{ _resolved | default([]) }}"
   vars:
+    _base_need: "{{ resolve | map('extract', _closure) | flatten }}"
     _closure:
       compartment: [compartment]
       exa: [compartment, exa]
@@ -339,6 +339,7 @@
       oracle.oci.oci_key_management_vault_facts:
         compartment_id: "{{ _vault_compartment_ocid | default(compartment_ocid) }}"
         display_name: "{{ _names.vault }}"
+        region: "{{ vault_region | default(_identity_region | default('')) or omit }}"
       register: _r
       check_mode: false
     - name: Keep the one active vault

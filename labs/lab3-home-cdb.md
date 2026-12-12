@@ -1,23 +1,26 @@
 # Lab 3 – A Database Home and a CDB
 
-**Time:** 30 min (most of it is waiting for OCI) · **Goal:** create database resources with a master playbook.
-
 ## Steps
 
-1. Look at the master playbook: `playbooks/createOHCDB.yml`. It checks the inputs, finds the OCIDs by name, reads the passwords from OCI Vault, then creates the Database Home with the CDB.
-2. Create the Database Home `lab-<xy>-v1` from the image `image_name` of your configuration, with the CDB `LAB<XY>` and its first PDB:
+1. Choose two uppercase initials. For example, `JD` uses homes `lab-JD-v1` and `lab-JD-v2`, CDB `LABJD` and PDBs `LABJDP1` and `LABJDP2`. Before your first run, check in the dev VM Cluster that these names are free. Keep the same initials through cleanup.
 
    ```bash
-   ansible-playbook playbooks/createOHCDB.yml -i $CFG/dbhosts.oci.yml -e @$CFG/exadb-a.yml \
-     -e db_home_display_name=lab-<xy>-v1 -e new_cdb_name=LAB<XY> -e new_pdb_name=LAB<XY>P1
+   read -rp "Your two uppercase initials: " LAB_ID
    ```
 
-3. Add the names to your configuration file, so the next labs can use them:
+2. Create the home and its first CDB and PDB using the image named in your dev configuration.
+
+   ```bash
+   ansible-playbook playbooks/createOHCDB.yml -i "$CFG/dbhosts.oci.yml" -e "@$CFG/exadb-a.yml" \
+     -e "db_home_display_name=lab-${LAB_ID:?Set your lab initials}-v1" -e "new_cdb_name=LAB${LAB_ID}" -e "new_pdb_name=LAB${LAB_ID}P1"
+   ```
+
+3. Save the actual names in your dev configuration. For initials `JD`, use the following values.
 
    ```yaml
-   db_home_name: lab-<xy>-v1
-   cdb_name: LAB<XY>
-   pdb_name: LAB<XY>P1
+   db_home_name: lab-JD-v1
+   cdb_name: LABJD
+   pdb_name: LABJDP1
    ```
 
 4. Run step 2 again, with the same inputs.
@@ -29,4 +32,6 @@
 
 ## Check
 
-In the OCI Console (**Manage in OCI**), the VM Cluster has the Database Home `lab-<xy>-v1` with the CDB `LAB<XY>`.
+In **Manage in OCI**, open your new Database Home and check that it contains the CDB you named in step 2.
+
+[Next: Two PDBs](lab4-pdbs.md)

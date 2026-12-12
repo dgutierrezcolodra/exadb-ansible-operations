@@ -1,15 +1,28 @@
 ---
-# common/dbhome_patch.yml – in-place patch of a Database Home with a custom image (oracle.oci).
-# Every database in the home restarts, node by node.
-# Inputs:  db_home_ocid, image_ocid, patch_action (PRECHECK | APPLY)
-# Not in oracle.oci 5.5.0: skip datapatch and the older release acknowledgment -> use the OCI CLI
-# (oci db db-home update --db-version '{... "patchOptions": {"shouldSkipDataPatch": true},
-#  "isOlderVersionAcknowledged": true}')
-- name: "Database Home patch (oracle.oci.oci_database_db_home): {{ patch_action }}"
-  oracle.oci.oci_database_db_home:
+# OCI can supply distinct custom images for the same database version.
+- name: Read the image currently associated with the Database Home
+  oracle.oci.oci_database_db_home_facts:
     db_home_id: "{{ db_home_ocid }}"
-    patch_details:
-      database_software_image_id: "{{ image_ocid }}"
-      action: "{{ patch_action }}"
-    wait_timeout: "{{ db_home_wait_timeout | default(14400) }}"
-  register: dbhome_patch_result
+  register: _patch_home
+  check_mode: false
+
+- name: Require an available Database Home before patching
+  ansible.builtin.assert:
+    that:
+      - _patch_home.db_homes | length == 1
+      - _patch_home.db_homes[0].lifecycle_state == 'AVAILABLE'
+    fail_msg: "Check Database Home {{ db_home_ocid }} and its work requests before patching."
+    quiet: true
+
+- name: Compare the target image OCID with the current image OCID
+  ansible.builtin.set_fact:
+    _same_home_image: "{{ _patch_home.db_homes[0].database_software_image_id | default(none) == image_ocid }}"
+
+- name: Report an already applied image
+  ansible.builtin.debug:
+    msg: "Database Home {{ db_home_ocid }} already uses {{ image_ocid }}. Skipping APPLY."
+  when: patch_action == 'APPLY' and _same_home_image
+
+- name: Submit the requested patch action and wait for its work request
+  ansible.builtin.include_tasks: dbhome_patch_cli.yml
+  when: patch_action == 'PRECHECK' or not _same_home_image

@@ -11,6 +11,10 @@
 
 - name: Wait for the work request
   when: not ansible_check_mode
+  vars:
+    _work_status: >-
+      {{ _wr.work_requests[0].status | default('')
+         if _wr.work_requests | default([]) | length == 1 else '' }}
   block:
     - name: Require a work request ID before continuing
       ansible.builtin.assert:
@@ -20,17 +24,21 @@
           Check its result in the OCI Console before retrying or continuing.
         quiet: true
 
-    - name: Poll the work request (oracle.oci.oci_work_requests_work_request_facts)
+    - name: "Poll work request {{ oci_work_request }}"
       oracle.oci.oci_work_requests_work_request_facts:
         work_request_id: "{{ oci_work_request }}"
         region: "{{ wait_region | default('', true) or omit }}"
       register: _wr
-      until: _wr.work_requests[0].status in ['SUCCEEDED', 'FAILED', 'CANCELED']
-      retries: "{{ wait_retries | default(480) }}"
+      until: _wr is failed or _work_status in ['', 'SUCCEEDED', 'FAILED', 'CANCELED']
+      retries: "{{ wait_retries | default(_default_retries) }}"
+      vars:
+        _default_retries: >-
+          {{ ((wait_timeout_seconds | int / ([wait_delay | default(60) | int, 1] | max))
+              | round(0, 'ceil') | int) if wait_timeout_seconds is defined else 480 }}
       delay: "{{ wait_delay | default(60) }}"
 
     - name: Check the result of the work request
       ansible.builtin.assert:
-        that: _wr.work_requests[0].status == 'SUCCEEDED'
-        fail_msg: "Work request {{ oci_work_request }}: {{ _wr.work_requests[0].status }}. Check its errors in the OCI Console."
+        that: _work_status == 'SUCCEEDED'
+        fail_msg: "Work request {{ oci_work_request }}: {{ _work_status or 'missing status in OCI response' }}. Check its errors in the OCI Console."
         success_msg: "Work request {{ _wr.work_requests[0].operation_type | default('') }}: SUCCEEDED"

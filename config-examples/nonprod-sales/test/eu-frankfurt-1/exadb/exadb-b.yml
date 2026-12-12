@@ -23,7 +23,7 @@ db_home_name: dbhome-b-v1                  # Database Home of the CDB (optional 
 new_db_home_name: dbhome-b-v2              # target home of an out-of-place update
 cdb_name: SALEST                          # database name (DB_NAME), found in the homes of the VM Cluster
 pdb_name: SALESTPDB1
-db_node_name: "<host name of one VM of the VM Cluster>"   # see: ansible-inventory --graph
+db_node_name: "<host name of one VM of the VM Cluster>"   # hostnames are listed by getFacts.yml
 
 # --- Data Guard (the standby site: same cdb_name) -------------------------------------------
 standby_vm_cluster_name: vmc-sales-test-b-stby

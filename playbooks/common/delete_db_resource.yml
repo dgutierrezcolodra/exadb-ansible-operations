@@ -9,7 +9,7 @@
     state: absent
   when: resource_type == 'pdb'
 
-- name: Delete the CDB (with a final backup)
+- name: "Delete the CDB {{ 'with a final backup' if perform_final_backup | default(true) | bool else 'without a final backup' }}"
   oracle.oci.oci_database_database:
     database_id: "{{ resource_ocid }}"
     perform_final_backup: "{{ perform_final_backup | default(true) }}"

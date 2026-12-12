@@ -7,6 +7,7 @@
 #   (the VM: db_node_name in vm_cluster_name, found in the dynamic inventory; the CDB: cdb_name)
 - name: Find the VM on the control node
   hosts: localhost
+  any_errors_fatal: true
   connection: local
   gather_facts: false
   tasks:
@@ -14,7 +15,12 @@
       ansible.builtin.include_tasks: common/check_vars.yml
       vars:
         required_vars: [vm_cluster_name, db_node_name, cdb_name]
-    - name: Find the VM by names in the dynamic inventory
+    - name: Resolve the DB node within the configured compartment and VM Cluster
+      ansible.builtin.include_tasks: common/resolve.yml
+      vars:
+        resolve: [db_node]
+
+    - name: Match the DB node to its SSH inventory host
       ansible.builtin.include_tasks: common/pick_vm.yml
 
 - name: Restart a CDB on ExaDB-D

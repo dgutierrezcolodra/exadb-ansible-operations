@@ -35,13 +35,26 @@
       vars:
         with_cdb: true
 
-    - name: Show the new Database Home
-      ansible.builtin.debug:
-        msg: "Database Home {{ db_home_display_name }} is ready ({{ created_db_home_ocid }})"
+    - name: Verify the CDB in the returned Database Home
       when: not ansible_check_mode
+      block:
+        - name: Read the databases in the home
+          ansible.builtin.include_tasks: common/list_databases.yml
+          vars:
+            list_db_home_ocid: "{{ created_db_home_ocid }}"
 
-    - name: Step 3 – show the new CDB (then set db_home_name and cdb_name in the configuration)
-      ansible.builtin.include_tasks: common/list_databases.yml
-      vars:
-        list_db_home_ocid: "{{ created_db_home_ocid }}"
-      when: not ansible_check_mode
+        - name: Require the requested CDB to be available
+          ansible.builtin.assert:
+            that:
+              - _matches | length == 1
+              - _matches[0].lifecycle_state == 'AVAILABLE'
+            fail_msg: >-
+              Expected one available CDB named {{ new_cdb_name }} in home {{ created_db_home_ocid }}.
+              Matching states: {{ _matches | map(attribute='lifecycle_state') | list }}.
+              Check the existing home. To add a CDB to that home, use createCDB.yml.
+            success_msg: "CDB {{ new_cdb_name }} is available in Database Home {{ created_db_home_ocid }}."
+          vars:
+            _matches: >-
+              {{ home_databases.databases
+                 | selectattr('db_name', 'match', '^' ~ (new_cdb_name | regex_escape) ~ '$', ignorecase=true)
+                 | rejectattr('lifecycle_state', 'in', ['TERMINATING', 'TERMINATED']) | list }}

@@ -8,6 +8,7 @@
 #     -e new_db_name=NCDB19 -e oracle_home=/u02/app/oracle/product/19.0.0.0/dbhome_<n>
 - name: Read the passwords on the control node
   hosts: localhost
+  any_errors_fatal: true
   connection: local
   gather_facts: false
   tasks:
@@ -15,7 +16,12 @@
       ansible.builtin.include_tasks: common/check_vars.yml
       vars:
         required_vars: [vm_cluster_name, db_node_name, new_db_name, oracle_home]
-    - name: Find the VM by names in the dynamic inventory
+    - name: Resolve the DB node within the configured compartment and VM Cluster
+      ansible.builtin.include_tasks: common/resolve.yml
+      vars:
+        resolve: [db_node]
+
+    - name: Match the DB node to its SSH inventory host
       ansible.builtin.include_tasks: common/pick_vm.yml
 
     - name: Step 1 – read the passwords (OCI Vault or ansible-vault)

@@ -1,6 +1,6 @@
 # One owner per field
 
-On Oracle AI Database@Google Cloud, Day 1 resources are created in Google Cloud (Terraform `google` provider or `gcloud`), and Day 2 changes run in OCI (this repository). When two tools change the same field, the next `terraform plan` in the Google stack sees a difference. Most properties of the `google_oracle_database_*` resources force a new resource, so the plan can show a **replacement** of the VM Cluster or the Exadata Infrastructure.
+On Oracle AI Database@Google Cloud, Day 1 resources are created in Google Cloud (Terraform `google` provider or `gcloud`), and Day 2 changes run in OCI (this repository). When two tools change the same field, the next `terraform plan` in the Google stack sees a difference. For some fields, Terraform may propose replacing the VM Cluster or Exadata Infrastructure.
 
 The rule: **every field has one owner.** If Ansible (or the OCI Console) changes a field in OCI, the Google stack ignores that field with a `lifecycle` block.
 
@@ -63,4 +63,4 @@ lifecycle {
 
 ## Check
 
-After every Day 2 change, run `terraform plan` in the Google stack. It must show **no changes**. A replacement in the plan means that a field has two owners.
+After a Day 2 change, run `terraform plan` in the Google stack. Check that the plan preserves the OCI change and the existing resources. If it proposes a replacement, inspect the field that triggered it before applying.

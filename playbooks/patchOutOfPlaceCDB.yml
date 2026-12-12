@@ -1,7 +1,7 @@
 ---
 # patchOutOfPlaceCDB.yml – out-of-place update (recommended): move the database to a new Database Home
-# with the target version. Easy rollback: move it back. Moving to an existing home is not restricted
-# by the release selection rule. After the move, set db_home_name to the new home (or leave it
+# with the target patch level. Check the target home's eligibility before each move.
+# After the move, set db_home_name to the new home (or leave it
 # empty: the CDB is found by its name in every home of the VM Cluster).
 # Tool: oracle.oci. Create the target home first (createOH.yml, for example from a custom image).
 # Usage:

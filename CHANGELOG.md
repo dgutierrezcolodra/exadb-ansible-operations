@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.0.1 – 2026-12-12
+
+- Send Data Guard CLI passwords through standard input.
+- Match SSH targets by DB node OCID within the selected compartment and cluster.
+- Create cross-region standbys in the destination region. Resolve failovers from the surviving site and verify association roles after changes.
+- Use identical image and datapatch options for in-place precheck and apply. Preserve literal CLI arguments.
+- Verify that the requested CDB is available in the returned Database Home.
+- Read the current secret version when resolving OCI Vault secrets by name.
+- Stop when an explicitly supplied inventory cannot be parsed.
+- Guide DBAs from a new control node to their first read-only check. Document patch selection by version or image name.
+
 ## 1.0.0 – December 2026
 
 First release, companion of the workshop *ExaDB-D Ansible Operations on Oracle AI Database@Google Cloud*.

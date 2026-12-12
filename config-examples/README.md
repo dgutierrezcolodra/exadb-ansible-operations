@@ -1,6 +1,6 @@
 # Configuration examples
 
-Examples of your **configuration repositories**. Nothing in this code repository reads them.
+Copy these examples into your configuration repositories and set the resource names for each environment.
 
 ```
 nonprod-sales/                     # nonprod-<project>: one repository for dev, test (and uat)
@@ -33,13 +33,13 @@ The layout follows the project repositories of the [Multi-Cloud Control Plane](h
 Your pipeline checks out a released tag of `exadb-ansible-operations` and the configuration repository, then runs:
 
 ```bash
-CFG=<configuration repository>/<environment>/<OCI region>/exadb
-ansible-playbook playbooks/<operation>.yml -i $CFG/dbhosts.oci.yml -e @$CFG/<exadb>.yml
+CFG="../nonprod-sales/dev/eu-frankfurt-1/exadb"
+ansible-playbook playbooks/getFacts.yml -i "$CFG/dbhosts.oci.yml" -e "@$CFG/exadb-a.yml"
 ```
 
 | When | What runs | Runner |
 |---|---|---|
-| Merge request opened | the precheck, or a read-only operation | the runner of that environment |
-| After the merge, approved by another person | the change, with the same files | the runner of that environment |
+| Merge request opened | Ansible `--check` or a read-only operation | the runner of that environment |
+| After the merge, approved by another person | the approved operation (OCI precheck or change), with the same files | the runner of that environment |
 
 Production has its own repository, reviewers, runner and OCI identity. The [Multi-Cloud Control Plane](https://github.com/oracle-devrel/technology-engineering/tree/main/oci-and-db/foundation/operations-advisory/multi-cloud-operating-models/multi-cloud-control-plane) is a full reference implementation of this flow.

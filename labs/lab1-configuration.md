@@ -1,32 +1,51 @@
 # Lab 1 – Your configuration repository
 
-**Time:** 20 min · **Goal:** your values live in your repository, not in the code.
-
 ## Steps
 
-1. Create a private repository `nonprod-<project>` on your Git platform. For the lab, use `nonprod-<your-name>`.
-2. Copy the content of `config-examples/nonprod-sales/` into it. Keep only the `dev/` folder, and rename `eu-frankfurt-1` to your paired OCI region.
-3. Fill in `dev/<region>/exadb/exadb-a.yml` with **names, not OCIDs**. Use the names that you see in the OCI Console (**Manage in OCI**):
-   - `compartment_name`: the number of your dev Google Cloud project (its compartment is under `MulticloudLink_ODBG_...`);
-   - `exa_name`, `vm_cluster_name`;
-   - `image_name`: the database software image for lab 3;
-   - `vault_name` and the three `*_secret_name`: your OCI Vault and its secrets.
-
-   Leave the other names for now: you add them in the next labs.
-4. In `dev/<region>/exadb/dbhosts.oci.yml`, set the region and, in `groups`, the name of your dev VM Cluster.
-5. Commit, open a merge request, and ask a colleague to review and merge it.
-6. On the control node, point `CFG` to your dev folder and read the inventory:
+1. On your Git platform, create a private repository named `nonprod-<your-name>`, initialize it with a README and copy its clone URL.
+2. From the root of `exadb-ansible-operations`, clone your configuration repository into the local folder `../nonprod-workshop`. Use the same OCI region as in Lab 0.
 
    ```bash
-   CFG=../nonprod-<your-name>/dev/<region>/exadb
-   ansible-inventory -i $CFG/dbhosts.oci.yml --graph
+   read -rp "Configuration repository clone URL: " CONFIG_URL
+   git clone "${CONFIG_URL:?}" ../nonprod-workshop
+   git -C ../nonprod-workshop switch -c workshop-dev
+   read -rp "Dev OCI region (e.g. eu-frankfurt-1): " REGION
+   CFG="../nonprod-workshop/dev/${REGION:?}/exadb"
+   mkdir -p "$CFG"
+   cp -i config-examples/nonprod-sales/dev/eu-frankfurt-1/exadb/*.yml "$CFG/"
+   ```
+
+3. Open `$CFG/exadb-a.yml` and enter the names shown in **Manage in OCI**.
+
+   | Field | What to enter |
+   |---|---|
+   | `compartment_name` | Your numeric Google Cloud project number, in quotes. |
+   | `exa_name`, `vm_cluster_name` | The Exadata infrastructure and dev VM Cluster names. |
+   | `image_name` | The source database software image for Lab 3. |
+   | `vault_name`, `*_secret_name` | The vault name and the three secret names. |
+
+   You’ll fill in the database names in Lab 3.
+4. In `$CFG/dbhosts.oci.yml`, set the region and, in `groups`, the name of your dev VM Cluster.
+5. Commit your dev configuration and push the branch to your private repository. Open a pull or merge request for `workshop-dev` and ask a colleague to review and merge it.
+
+   ```bash
+   git -C ../nonprod-workshop add "dev/$REGION/exadb"
+   git -C ../nonprod-workshop commit -m "Configure the dev ExaDB workshop"
+   git -C ../nonprod-workshop push -u origin workshop-dev
+   ```
+6. From the code repository root, read the inventory.
+
+   ```bash
+   ansible-inventory -i "$CFG/dbhosts.oci.yml" --graph
    ```
 
 ## Expected result
 
-The graph shows the group `exadb_dev` and the group `cluster_<VM Cluster name>` (dashes become `_`), with the private IPs of the VMs of your VM Cluster.
+The graph shows the group `exadb_dev` and the group `cluster_<VM Cluster name>` (dashes become `_`), with the private IPs of the VMs of your VM Cluster. If either group or any expected VM is missing, check the region, cluster name and inventory permissions before continuing.
 
 ## Check
 
-- In `exadb-ansible-operations`, `git status` shows no change: the code didn't change.
+- If you used Git, `git status` in the code repository shows no changes.
 - Your configuration file has no password and no OCID.
+
+[Next: Check the dev cluster](lab2-facts.md)

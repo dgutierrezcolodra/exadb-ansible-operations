@@ -9,8 +9,10 @@
 # Logs on the VMs: /var/opt/oracle/log
 - name: Run dbaascli {{ dbaascli_args[:2] | join(' ') }}
   ansible.builtin.command:
+    expand_argument_vars: false
     argv: "{{ ['dbaascli'] + dbaascli_args }}"
     stdin: "{{ dbaascli_stdin | default(omit) }}"
+  when: not ansible_check_mode
   become: true
   async: "{{ dbaascli_async | default(3600) }}"
   poll: 30

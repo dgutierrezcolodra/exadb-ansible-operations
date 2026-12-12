@@ -63,7 +63,9 @@
       ansible.builtin.include_tasks: common/oci_cli.yml
       when: dg_model == 'group'
       vars:
-        oci_secret: true
+        oci_region: "{{ standby_region | default('') }}"
+        oci_secret_input:
+          databaseAdminPassword: "{{ admin_password }}"
         oci_args:
           - db
           - database
@@ -72,8 +74,6 @@
           - "{{ primary_db_ocid }}"
           - --db-home-id
           - "{{ standby_home_ocid }}"
-          - --database-admin-password
-          - "{{ admin_password }}"
           - --protection-mode          # required for the first standby
           - "{{ protection_mode }}"
           - --transport-type

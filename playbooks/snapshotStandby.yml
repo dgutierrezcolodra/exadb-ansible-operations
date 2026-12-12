@@ -42,13 +42,13 @@
     - name: Step 2 – convert the standby (OCI CLI)
       ansible.builtin.include_tasks: common/oci_cli.yml
       vars:
-        oci_secret: true
+        oci_secret_input:
+          databaseAdminPassword: "{{ admin_password }}"
         oci_region: "{{ _convert_region }}"
         oci_args: >-
           {{ ['db', 'database', 'convert-standby-database-type',
               '--database-id', _convert_db_ocid,
-              '--standby-conversion-type', conversion,
-              '--database-admin-password', admin_password]
+              '--standby-conversion-type', conversion]
              + (['--snapshot-duration-in-days', snapshot_days | string] if conversion == 'SNAPSHOT' else []) }}
 
     - name: Step 3 – wait until the conversion ends (work request)
